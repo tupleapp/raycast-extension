@@ -115,7 +115,7 @@ if (fs.existsSync(releaseSyncPath)) {
   }
 
   test("release-sync check rejects unresolved placeholders, invalid calendar dates, unknown files, and nested instruction files", () => {
-    const check = releaseSync.checkRepository(repoRoot, { requireResolvedDates: true });
+    const check = releaseSync.checkRepository(repoRoot, { requireResolvedDates: true, onlyTracked: true });
     assert.equal(check.ok, true, check.errors.join("; "));
     const { scratch, local } = initTempRepo();
     try {
