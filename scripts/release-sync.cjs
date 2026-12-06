@@ -362,6 +362,29 @@ function pathsOverlap(dirA, dirB) {
   );
 }
 
+// Writes must never follow a symlink out of rootDir or fail on a directory left at a file's path.
+function prepareDestination(rootDir, relPath) {
+  const parts = relPath.split("/");
+  let cur = rootDir;
+  for (let i = 0; i < parts.length; i++) {
+    cur = path.join(cur, parts[i]);
+    let stat;
+    try {
+      stat = fs.lstatSync(cur);
+    } catch {
+      break;
+    }
+    const isLast = i === parts.length - 1;
+    if (stat.isSymbolicLink() || (isLast ? stat.isDirectory() : !stat.isDirectory())) {
+      fs.rmSync(cur, { recursive: true, force: true });
+      break;
+    }
+  }
+  const dest = path.join(rootDir, relPath);
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  return dest;
+}
+
 function stageToUpstream(
   localDir,
   upstreamDir,
@@ -428,8 +451,7 @@ function stageToUpstream(
 
   // Export directly from committed HEAD so uncommitted working-tree bytes can never leak into a staged release.
   for (const relPath of trackedPublishable) {
-    const dest = path.join(upstreamDir, relPath);
-    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    const dest = prepareDestination(upstreamDir, relPath);
     const fd = fs.openSync(dest, "w");
     try {
       execFileSync("git", ["show", `HEAD:${relPath}`], { cwd: localDir, stdio: ["ignore", fd, "pipe"] });
@@ -491,9 +513,7 @@ function syncFromUpstream(localDir, upstreamDir, { requireResolvedDates = false,
 
   for (const relPath of upstreamFiles) {
     const src = path.join(upstreamDir, relPath);
-    const dest = path.join(localDir, relPath);
-    fs.mkdirSync(path.dirname(dest), { recursive: true });
-    fs.copyFileSync(src, dest);
+    fs.copyFileSync(src, prepareDestination(localDir, relPath));
   }
 
   const verified = compareWithUpstream(localDir, upstreamDir, { requireResolvedDates });

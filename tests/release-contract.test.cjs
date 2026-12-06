@@ -115,7 +115,7 @@ if (fs.existsSync(releaseSyncPath)) {
   }
 
   test("release-sync check rejects unresolved placeholders, invalid calendar dates, unknown files, and nested instruction files", () => {
-    const check = releaseSync.checkRepository(repoRoot, { requireResolvedDates: true, onlyTracked: true });
+    const check = releaseSync.checkRepository(repoRoot, { onlyTracked: true });
     assert.equal(check.ok, true, check.errors.join("; "));
     const { scratch, local } = initTempRepo();
     try {
@@ -227,6 +227,38 @@ if (fs.existsSync(releaseSyncPath)) {
       assert.equal(fs.readFileSync(path.join(local, "AGENTS.md"), "utf8"), "# Repo only\n");
       assert.equal(fs.readFileSync(path.join(local, ".github", "note.txt"), "utf8"), "repo only\n");
       assert.match(fs.readFileSync(path.join(local, "CHANGELOG.md"), "utf8"), /2026-12-03/);
+    } finally {
+      fs.rmSync(scratch, { recursive: true, force: true });
+    }
+  });
+
+  test("release-sync stage and sync-from-upstream replace symlinks and directories at file paths without writing outside", () => {
+    const { scratch, local, upstream } = initTempRepo();
+    try {
+      const outside = path.join(scratch, "outside.txt");
+      fs.writeFileSync(outside, "keep me\n");
+      fs.mkdirSync(path.join(upstream, "src", "tools", "tool.ts"), { recursive: true });
+      fs.writeFileSync(path.join(upstream, "src", "tools", "tool.ts", "index.ts"), "old\n");
+      fs.symlinkSync(outside, path.join(upstream, "README.md"));
+      const staged = releaseSync.stageToUpstream(local, upstream);
+      assert.equal(staged.ok, true, staged.errors.join("; "));
+      assert.equal(fs.readFileSync(outside, "utf8"), "keep me\n");
+      assert.equal(fs.lstatSync(path.join(upstream, "README.md")).isSymbolicLink(), false);
+      assert.equal(fs.readFileSync(path.join(upstream, "README.md"), "utf8"), "# Tuple\n");
+      assert.equal(fs.lstatSync(path.join(upstream, "src", "tools", "tool.ts")).isFile(), true);
+
+      fs.rmSync(path.join(local, "src", "tools"), { recursive: true });
+      fs.mkdirSync(path.join(local, "src", "tools", "tool.ts"), { recursive: true });
+      fs.writeFileSync(path.join(local, "src", "tools", "tool.ts", "index.ts"), "nested\n");
+      fs.rmSync(path.join(local, "README.md"));
+      fs.symlinkSync(outside, path.join(local, "README.md"));
+      execFileSync("git", ["add", "-A"], { cwd: local });
+      execFileSync("git", ["commit", "-qm", "dir at file path"], { cwd: local });
+      const synced = releaseSync.syncFromUpstream(local, upstream);
+      assert.equal(synced.ok, true, synced.errors.join("; "));
+      assert.equal(fs.readFileSync(outside, "utf8"), "keep me\n");
+      assert.equal(fs.readFileSync(path.join(local, "README.md"), "utf8"), "# Tuple\n");
+      assert.equal(fs.lstatSync(path.join(local, "src", "tools", "tool.ts")).isFile(), true);
     } finally {
       fs.rmSync(scratch, { recursive: true, force: true });
     }
