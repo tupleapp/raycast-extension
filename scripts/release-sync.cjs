@@ -451,7 +451,7 @@ function stageToUpstream(
   };
 }
 
-function syncFromUpstream(localDir, upstreamDir, { requireResolvedDates = false } = {}) {
+function syncFromUpstream(localDir, upstreamDir, { requireResolvedDates = false, allowDirty = false } = {}) {
   if (pathsOverlap(localDir, upstreamDir)) {
     return {
       ok: false,
@@ -460,6 +460,11 @@ function syncFromUpstream(localDir, upstreamDir, { requireResolvedDates = false 
   }
   const upstreamClass = classifyTopLevelEntries(upstreamDir);
   const errors = [];
+  if (!allowDirty && runGit(localDir, ["status", "--porcelain"])) {
+    errors.push(
+      "Refusing sync: working tree is not clean. Commit or stash local changes before syncing from upstream.",
+    );
+  }
   if (upstreamClass.repoOnly.length > 0) {
     errors.push(`Refusing sync: repository-only entries exist in upstream: ${upstreamClass.repoOnly.join(", ")}`);
   }
@@ -551,9 +556,14 @@ function main(argv) {
     });
   } else if (command === "sync-from-upstream") {
     if (!positional[0]) {
-      throw new Error("Usage: release-sync.cjs sync-from-upstream <upstream-dir> [--require-resolved-dates] [--json]");
+      throw new Error(
+        "Usage: release-sync.cjs sync-from-upstream <upstream-dir> [--require-resolved-dates] [--allow-dirty] [--json]",
+      );
     }
-    result = syncFromUpstream(rootDir, path.resolve(positional[0]), { requireResolvedDates });
+    result = syncFromUpstream(rootDir, path.resolve(positional[0]), {
+      requireResolvedDates,
+      allowDirty: flags.has("--allow-dirty"),
+    });
   } else {
     throw new Error(
       "Usage: node scripts/release-sync.cjs <check|compare|stage|sync-from-upstream> [upstream-dir] [flags]",

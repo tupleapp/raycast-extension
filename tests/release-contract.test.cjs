@@ -212,6 +212,15 @@ if (fs.existsSync(releaseSyncPath)) {
       assert.equal(drifted.changelogDateDrift, true);
       assert.deepEqual(drifted.modified, ["CHANGELOG.md", "README.md"]);
 
+      // Uncommitted local work blocks sync instead of being deleted or overwritten.
+      fs.writeFileSync(path.join(local, "src", "wip.ts"), "// uncommitted\n");
+      const dirty = releaseSync.syncFromUpstream(local, upstream, { requireResolvedDates: true });
+      assert.equal(dirty.ok, false);
+      assert.match(dirty.errors[0], /not clean/);
+      assert.equal(fs.readFileSync(path.join(local, "src", "wip.ts"), "utf8"), "// uncommitted\n");
+      assert.equal(fs.readFileSync(path.join(local, "README.md"), "utf8"), "# Tuple\n");
+      fs.rmSync(path.join(local, "src", "wip.ts"));
+
       // Sync back without touching local repo-only files.
       const synced = releaseSync.syncFromUpstream(local, upstream, { requireResolvedDates: true });
       assert.equal(synced.ok, true, synced.errors.join("; "));
