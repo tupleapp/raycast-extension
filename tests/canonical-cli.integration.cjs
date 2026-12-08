@@ -15,6 +15,7 @@ const scratch = fs.mkdtempSync("/tmp/raycast-cli-");
 const socket = path.join(scratch, "tuple.sock");
 const previousHost = process.env.TUPLE_HOST;
 const requests = [];
+const presenceRequests = [];
 let voiceEnabled = true;
 let disableDuringRead = false;
 const note = {
@@ -35,7 +36,17 @@ const server = http.createServer((req, res) => {
   const url = new URL(req.url, "http://tuple");
   requests.push(url);
   res.setHeader("Content-Type", "application/json");
-  if (url.pathname === "/capabilities") return res.end(JSON.stringify({ participation: "attached", available: voiceEnabled ? ["voice_notes"] : [] }));
+  if (url.pathname === "/capabilities") return res.end(JSON.stringify({ participation: "attached", available: voiceEnabled ? ["voice_notes", "call_groups"] : ["call_groups"] }));
+  if (req.method === "PUT" && url.pathname === "/call/call-id/presence") {
+    let body = "";
+    req.on("data", (chunk) => (body += chunk));
+    req.on("end", () => {
+      presenceRequests.push({ method: req.method, body: JSON.parse(body) });
+      res.statusCode = 204;
+      res.end();
+    });
+    return;
+  }
   if (url.pathname.startsWith("/voice-notes")) {
     if (disableDuringRead) voiceEnabled = false;
     if (!voiceEnabled) {
@@ -123,6 +134,11 @@ test("actual CLI stops the webcam on the named call and reports an ended call", 
     ["/call/call-id/webcam"],
   );
   await assert.rejects(tuple.stopWebcam("ended-call"));
+});
+
+test("actual CLI sends canonical presence updates", async () => {
+  await tuple.setCallPresence("focused");
+  assert.deepEqual(presenceRequests, [{ method: "PUT", body: { presence: "focused" } }]);
 });
 
 test("actual CLI supplies operating guides rather than bootstrap pointers alone", async () => {

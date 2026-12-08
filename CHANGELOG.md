@@ -1,5 +1,10 @@
 # Tuple Changelog
 
+## [Call Presence] - 2026-12-08
+
+- Add Change Presence plus hotkey-friendly Set Presence commands for Present, Listening, Focused, and AFK.
+- Show and change the current team room presence from Active Call.
+
 ## [Stop Webcam] - 2026-11-25
 
 - Add Stop Webcam, as a hotkey-friendly command and in Active Call, to ask Tuple to stop sharing your webcam.

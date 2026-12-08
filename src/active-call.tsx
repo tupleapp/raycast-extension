@@ -2,18 +2,21 @@ import { Clipboard, Color, Icon, Image, MenuBarExtra, showHUD } from "@raycast/a
 import { showFailureToast, usePromise } from "@raycast/utils";
 import { captureContext } from "./lib/ai";
 import { useTupleJson } from "./lib/hooks";
+import { presenceOptions, presenceOption } from "./lib/presence";
+import { presenceIcon } from "./lib/presence-icon";
 import {
   addToCall,
   getActiveCall,
   classifyError,
   hangUpCall,
   muteCall,
+  setCallPresence,
   startCapture,
   stopCapture,
   stopWebcam,
   unmuteCall,
 } from "./lib/tuple";
-import { callPeople, CallViewParticipant, Contact, TupleErrorKind } from "./lib/types";
+import { callPeople, CallPresence, CallViewParticipant, Contact, TupleErrorKind } from "./lib/types";
 
 export default function ActiveCallMenuBar() {
   const call = usePromise(getActiveCall, [], { onError: () => {} });
@@ -89,6 +92,7 @@ export default function ActiveCallMenuBar() {
             }, call.revalidate)
           }
         />
+        <PresenceSubmenu current={activeCall.presence} onChange={call.revalidate} />
         <AddPersonSubmenu contacts={onlineContacts} onChange={call.revalidate} />
         <MenuBarExtra.Item
           title="Copy AI Context"
@@ -102,6 +106,34 @@ export default function ActiveCallMenuBar() {
         />
       </MenuBarExtra.Section>
     </MenuBarExtra>
+  );
+}
+
+/** Presence controls appear only when Tuple's state says this team room call supports them. */
+function PresenceSubmenu({ current, onChange }: { current: CallPresence | undefined; onChange: () => void }) {
+  const currentOption = presenceOption(current);
+  if (!currentOption) return null;
+
+  return (
+    <MenuBarExtra.Submenu title={`Presence: ${currentOption.title}`} icon={presenceIcon(currentOption.value)}>
+      {presenceOptions.map((option) => {
+        const selected = option.value === currentOption.value;
+        return (
+          <MenuBarExtra.Item
+            key={option.value}
+            title={option.title}
+            subtitle={selected ? `Current — ${option.description}` : option.description}
+            icon={presenceIcon(option.value)}
+            onAction={() =>
+              runAction(async () => {
+                await setCallPresence(option.value);
+                await showHUD(option.hud);
+              }, onChange)
+            }
+          />
+        );
+      })}
+    </MenuBarExtra.Submenu>
   );
 }
 

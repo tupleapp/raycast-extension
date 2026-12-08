@@ -82,6 +82,36 @@
       "mode": "no-view"
     },
     {
+      "name": "change-presence",
+      "title": "Change Presence",
+      "description": "Choose Present, Listening, Focused, or AFK on a team room call.",
+      "mode": "view"
+    },
+    {
+      "name": "set-presence-present",
+      "title": "Set Presence: Present",
+      "description": "Take part in the team room call.",
+      "mode": "no-view"
+    },
+    {
+      "name": "set-presence-listening",
+      "title": "Set Presence: Listening",
+      "description": "Hear Main quietly with your mic and screen share off.",
+      "mode": "no-view"
+    },
+    {
+      "name": "set-presence-focused",
+      "title": "Set Presence: Focused",
+      "description": "Hear no one with your mic, webcam, and screen share off.",
+      "mode": "no-view"
+    },
+    {
+      "name": "set-presence-afk",
+      "title": "Set Presence: AFK",
+      "description": "Step away with your mic, webcam, and screen share off.",
+      "mode": "no-view"
+    },
+    {
       "name": "hang-up",
       "title": "End Call",
       "description": "Hang up the active call.",

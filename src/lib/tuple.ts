@@ -4,6 +4,7 @@ import { homedir } from "node:os";
 import { promisify } from "node:util";
 import { Alert, confirmAlert, getPreferenceValues } from "@raycast/api";
 import {
+  CallPresence,
   CallView,
   Contact,
   OngoingCall,
@@ -175,9 +176,13 @@ export async function getCall(callId?: string): Promise<CanonicalCall> {
   return call;
 }
 
+export function getStateSummary(): Promise<StateSummary> {
+  return runTupleJson<StateSummary>(["state"]);
+}
+
 /** State supplies controls that the canonical Call metadata intentionally omits. */
 export async function getActiveCall(): Promise<CallView> {
-  const state = await runTupleJson<StateSummary>(["state"]);
+  const state = await getStateSummary();
   if (!state.in_call && state.call === null) {
     throw new TupleError(TupleErrorKind.NoActiveCall, "No active call.");
   }
@@ -265,6 +270,26 @@ export function muteCall(): Promise<void> {
 
 export function unmuteCall(): Promise<void> {
   return runTupleAction(["call", "unmute"]);
+}
+
+/** Set the local user's presence through the canonical CLI introduced with Tuple call groups. */
+export async function setCallPresence(presence: CallPresence): Promise<void> {
+  try {
+    await runTupleAction(["call", "presence", presence]);
+  } catch (error) {
+    const tupleError = classifyError(error);
+    if (
+      tupleError.kind === TupleErrorKind.CapabilityUnavailable ||
+      (tupleError.message.includes("unknown command") && tupleError.message.includes('"presence"'))
+    ) {
+      throw new TupleError(
+        TupleErrorKind.CapabilityUnavailable,
+        "Update Tuple to change presence from Raycast.",
+        tupleError.detail,
+      );
+    }
+    throw tupleError;
+  }
 }
 
 export function hangUpCall(): Promise<void> {

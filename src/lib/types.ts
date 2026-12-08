@@ -104,11 +104,15 @@ export interface VoiceNoteTranscript {
   text: string;
 }
 
+export type CallPresence = "present" | "listening" | "focused" | "afk";
+
 export interface CallView {
   call_id: string;
   muted: boolean;
   transcribing: boolean;
   active_room_slug: string | null;
+  /** Present only on team room calls whose Tuple build supports call presence. */
+  presence?: CallPresence;
   participants: CallViewParticipant[];
 }
 

@@ -457,3 +457,75 @@ test("End Call preserves the idle HUD without attempting a leave", async () => {
   assert.deepEqual(failures, []);
   assert.deepEqual(calls(), [["--format", "json", "state"]]);
 });
+
+test("presence mutations use the canonical call presence command", async () => {
+  fake("process.stdout.write('{}');");
+  for (const presence of ["present", "listening", "focused", "afk"]) {
+    await tuple.setCallPresence(presence);
+  }
+  assert.deepEqual(
+    calls(),
+    ["present", "listening", "focused", "afk"].map((presence) => ["--format", "json", "call", "presence", presence]),
+  );
+});
+
+test("presence support failures ask for a Tuple update", async () => {
+  fake(`process.stderr.write('{"kind":"capability_unavailable","error":"capability unavailable","error_code":403}'); process.exitCode = 1;`);
+  await assert.rejects(
+    tuple.setCallPresence("afk"),
+    (error) => error.kind === TupleErrorKind.CapabilityUnavailable && /Update Tuple/.test(error.message),
+  );
+  fake(`process.stderr.write('{"error":"unknown command \\\\"presence\\\\" for \\\\"tuple call\\\\""}'); process.exitCode = 1;`);
+  await assert.rejects(
+    tuple.setCallPresence("afk"),
+    (error) => error.kind === TupleErrorKind.CapabilityUnavailable && /Update Tuple/.test(error.message),
+  );
+  fake(`process.stderr.write('{"error":"you're in a sidebar, where everyone is present"}'); process.exitCode = 1;`);
+  await assert.rejects(tuple.setCallPresence("afk"), /you're in a sidebar/);
+});
+
+test("presence hotkey commands guard idle calls and invoke each canonical mode", async () => {
+  const messages = [];
+  const failures = [];
+  const commandLoad = require("./load-typescript.cjs")(binary, {
+    "@raycast/api": {
+      getPreferenceValues: () => ({ tuplePath: binary }),
+      showHUD: async (message) => messages.push(message),
+    },
+    "@raycast/utils": { showFailureToast: async (error) => failures.push(error) },
+  });
+
+  fake(`process.stdout.write('{"in_call":false,"call":null}');`);
+  await commandLoad("src/set-presence-afk.ts").default();
+  assert.deepEqual(messages, ["No active call"]);
+  assert.deepEqual(failures, []);
+  assert.deepEqual(calls(), [["--format", "json", "state"]]);
+
+  const activeState = JSON.stringify({
+    in_call: true,
+    call: {
+      call_id: "call-id",
+      muted: false,
+      transcribing: false,
+      active_room_slug: "team-room",
+      presence: "present",
+      participants: [],
+    },
+  });
+  const commands = [
+    ["src/set-presence-present.ts", "present", "You're present"],
+    ["src/set-presence-listening.ts", "listening", "Listening — mic and screen share off"],
+    ["src/set-presence-focused.ts", "focused", "Focused — mic, webcam, and screen share off"],
+    ["src/set-presence-afk.ts", "afk", "AFK — mic, webcam, and screen share off"],
+  ];
+  for (const [file, presence, hud] of commands) {
+    fake(`process.stdout.write(args.includes('state') ? ${JSON.stringify(activeState)} : '{}');`);
+    await commandLoad(file).default();
+    assert.deepEqual(calls(), [
+      ["--format", "json", "state"],
+      ["--format", "json", "call", "presence", presence],
+    ]);
+    assert.equal(messages.at(-1), hud);
+  }
+  assert.deepEqual(failures, []);
+});
