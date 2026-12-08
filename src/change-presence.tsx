@@ -2,7 +2,7 @@ import { Action, ActionPanel, Icon, List, showHUD } from "@raycast/api";
 import { showFailureToast, usePromise } from "@raycast/utils";
 import { useState } from "react";
 import { TupleErrorEmptyView } from "./lib/empty-state";
-import { presenceOptions, type PresenceOption } from "./lib/presence";
+import { presenceOption, presenceOptions, type PresenceOption } from "./lib/presence";
 import { presenceIcon } from "./lib/presence-icon";
 import { getActiveCall, setCallPresence } from "./lib/tuple";
 
@@ -10,7 +10,7 @@ export default function ChangePresence() {
   const call = usePromise(getActiveCall, [], { onError: () => {} });
   const [setting, setSetting] = useState(false);
   const activeCall = call.error ? undefined : call.data;
-  const currentPresence = activeCall?.presence;
+  const currentOption = presenceOption(activeCall?.presence);
 
   async function setPresence(option: PresenceOption) {
     if (setting) return;
@@ -28,10 +28,10 @@ export default function ChangePresence() {
 
   return (
     <List isLoading={call.isLoading || setting} searchBarPlaceholder="Choose your Tuple presence">
-      {activeCall?.presence && (
+      {activeCall && currentOption && (
         <List.Section title="Team Room Presence">
           {presenceOptions.map((option) => {
-            const current = option.value === currentPresence;
+            const current = option.value === currentOption.value;
             return (
               <List.Item
                 key={option.value}
@@ -55,7 +55,7 @@ export default function ChangePresence() {
           })}
         </List.Section>
       )}
-      {activeCall && !activeCall.presence && !call.isLoading ? (
+      {activeCall && !currentOption && !call.isLoading ? (
         <List.EmptyView
           icon={Icon.Moon}
           title="Presence Unavailable"
