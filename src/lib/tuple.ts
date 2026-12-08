@@ -276,7 +276,7 @@ export function leaveSidebar(): Promise<void> {
 }
 
 export function setSidebarTitle(title: string): Promise<void> {
-  return runSidebarAction(["sidebar", "title", title]);
+  return runSidebarAction(["sidebar", "title", "--", title]);
 }
 
 async function runTupleAction(args: string[], timeout?: number): Promise<void> {

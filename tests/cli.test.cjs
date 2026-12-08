@@ -495,6 +495,7 @@ test("sidebar commands use canonical CLI arguments and preserve values", async (
   await tuple.inviteToSidebar("person@example.com");
   await tuple.leaveSidebar();
   await tuple.setSidebarTitle("");
+  await tuple.setSidebarTitle("- Release");
   assert.deepEqual(calls(), [
     ["--format", "json", "sidebar", "list"],
     ["--format", "json", "sidebar", "list", "--call", "call-id"],
@@ -502,7 +503,8 @@ test("sidebar commands use canonical CLI arguments and preserve values", async (
     ["--format", "json", "sidebar", "join", "7"],
     ["--format", "json", "sidebar", "invite", "person@example.com"],
     ["--format", "json", "sidebar", "leave"],
-    ["--format", "json", "sidebar", "title", ""],
+    ["--format", "json", "sidebar", "title", "--", ""],
+    ["--format", "json", "sidebar", "title", "--", "- Release"],
   ]);
 });
 

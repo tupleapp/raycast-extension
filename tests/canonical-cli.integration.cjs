@@ -193,6 +193,7 @@ test("actual CLI manages sidebars through canonical routes", async () => {
   await tuple.inviteToSidebar("riley@example.com");
   await tuple.leaveSidebar();
   await tuple.setSidebarTitle("");
+  await tuple.setSidebarTitle("- Release");
   assert.deepEqual(sidebarRequests.slice(before), [
     {
       method: "POST",
@@ -208,6 +209,7 @@ test("actual CLI manages sidebars through canonical routes", async () => {
     },
     { method: "POST", path: "/call/current/groups/main/join", body: null },
     { method: "PATCH", path: "/call/current/groups/current", body: { title: "" } },
+    { method: "PATCH", path: "/call/current/groups/current", body: { title: "- Release" } },
   ]);
 });
 
