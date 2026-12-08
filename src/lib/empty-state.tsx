@@ -49,6 +49,13 @@ function describeTupleError(error: Error): TupleErrorPresentation {
           </>
         ),
       };
+    case TupleErrorKind.NoActiveCall:
+      return {
+        icon: Icon.Phone,
+        title: "No Active Call",
+        description: "Join or start a Tuple call, then try again.",
+        actions: (retry) => <>{retry}</>,
+      };
     case TupleErrorKind.CaptureUnavailable:
       return {
         icon: Icon.Microphone,

@@ -1,14 +1,14 @@
-import { Icon } from "@raycast/api";
+import { Color, Icon, Image } from "@raycast/api";
 import { CallPresence } from "./types";
 
-export function presenceIcon(presence: CallPresence): Icon {
+export function presenceIcon(presence: CallPresence): Image.ImageLike {
   switch (presence) {
     case "present":
-      return Icon.PersonCircle;
+      return { source: Icon.CircleFilled, tintColor: Color.Green };
     case "listening":
-      return Icon.SpeakerLow;
+      return { source: Icon.SpeakerLow, tintColor: Color.Blue };
     case "focused":
-      return Icon.BullsEye;
+      return Icon.Headphones;
     case "afk":
       return Icon.Moon;
   }

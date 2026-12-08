@@ -27,9 +27,10 @@ extension wraps the local `tuple` command-line tool.
   Capture, stop your webcam, change presence on a team room call, add a person, copy an AI context prompt,
   or leave the call — without leaving the menu bar.
 - **Change Presence** — Choose Present, Listening, Focused, or AFK on a team room call, with the
-  current mode marked. Listening hears Main quietly with your mic and screen share off; Focused and AFK
-  hear no one with your mic, webcam, and screen share off. Turning that media back on in Tuple makes you
-  present again. Requires a Tuple version with call presence.
+  current mode marked. Listening means kinda paying attention: you hear Main quietly with your mic and
+  screen share off. Focused means heads down and AFK means elsewhere: both hear no one with your mic,
+  webcam, and screen share off. Turning that media back on in Tuple makes you present again. Requires a
+  Tuple version with call presence.
 - **Set Presence: Present**, **Listening**, **Focused**, and **AFK** — Hotkey-friendly no-view
   commands for changing modes directly from the keyboard.
 - **Send Reaction** — Search the sound and webcam reactions offered by your installed Tuple CLI,

@@ -11,25 +11,25 @@ export const presenceOptions: PresenceOption[] = [
   {
     value: "present",
     title: "Present",
-    description: "Take part in Main.",
+    description: "Fully engaged in Main.",
     hud: "You're present",
   },
   {
     value: "listening",
     title: "Listening",
-    description: "Hear Main quietly. Your mic and screen share stay off.",
+    description: "Kinda paying attention. Hear Main quietly; mic and screen share stay off.",
     hud: "Listening — mic and screen share off",
   },
   {
     value: "focused",
     title: "Focused",
-    description: "Hear no one. Your mic, webcam, and screen share stay off.",
+    description: "Heads down. Hear no one; mic, webcam, and screen share stay off.",
     hud: "Focused — mic, webcam, and screen share off",
   },
   {
     value: "afk",
     title: "AFK",
-    description: "Hear no one. Your mic, webcam, and screen share stay off.",
+    description: "Elsewhere. Hear no one; mic, webcam, and screen share stay off.",
     hud: "AFK — mic, webcam, and screen share off",
   },
 ];
