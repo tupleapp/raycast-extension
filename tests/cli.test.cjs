@@ -480,8 +480,8 @@ test("presence support failures ask for a Tuple update", async () => {
     tuple.setCallPresence("afk"),
     (error) => error.kind === TupleErrorKind.CapabilityUnavailable && /Update Tuple/.test(error.message),
   );
-  fake(`process.stderr.write('{"error":"you're in a sidebar, where everyone is present"}'); process.exitCode = 1;`);
-  await assert.rejects(tuple.setCallPresence("afk"), /you're in a sidebar/);
+  fake(`process.stderr.write('{"error":"in a sidebar, where everyone is present"}'); process.exitCode = 1;`);
+  await assert.rejects(tuple.setCallPresence("afk"), /in a sidebar/);
 });
 
 test("presence hotkey commands guard idle calls and invoke each canonical mode", async () => {

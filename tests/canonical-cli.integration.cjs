@@ -37,11 +37,23 @@ const server = http.createServer((req, res) => {
   requests.push(url);
   res.setHeader("Content-Type", "application/json");
   if (url.pathname === "/capabilities") return res.end(JSON.stringify({ participation: "attached", available: voiceEnabled ? ["voice_notes", "call_groups"] : ["call_groups"] }));
-  if (req.method === "PUT" && url.pathname === "/call/call-id/presence") {
+  if (url.pathname === "/state")
+    return res.end(
+      JSON.stringify({
+        current_call: {
+          id: "call-id",
+          participants: [],
+          presence: "present",
+          group_id: 0,
+          groups: { "0": { id: 0, is_main: true, title: "" } },
+        },
+      }),
+    );
+  if (req.method === "PUT" && url.pathname === "/call/current/presence") {
     let body = "";
     req.on("data", (chunk) => (body += chunk));
     req.on("end", () => {
-      presenceRequests.push({ method: req.method, body: JSON.parse(body) });
+      presenceRequests.push({ method: req.method, path: url.pathname, body: JSON.parse(body) });
       res.statusCode = 204;
       res.end();
     });
@@ -138,7 +150,7 @@ test("actual CLI stops the webcam on the named call and reports an ended call", 
 
 test("actual CLI sends canonical presence updates", async () => {
   await tuple.setCallPresence("focused");
-  assert.deepEqual(presenceRequests, [{ method: "PUT", body: { presence: "focused" } }]);
+  assert.deepEqual(presenceRequests, [{ method: "PUT", path: "/call/current/presence", body: { presence: "focused" } }]);
 });
 
 test("actual CLI supplies operating guides rather than bootstrap pointers alone", async () => {
