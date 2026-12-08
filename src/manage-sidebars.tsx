@@ -25,6 +25,7 @@ export default function ManageSidebars() {
 
   async function refreshAndSelectCurrent() {
     const updated = await sidebars.revalidate();
+    if (updated instanceof Error) return;
     const updatedCurrent = currentSidebarGroup(updated.groups);
     if (updatedCurrent) setSelectedItemId(`group-${updatedCurrent.id}`);
   }
