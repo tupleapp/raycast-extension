@@ -486,6 +486,92 @@ test("presence support failures ask for a Tuple update", async () => {
   await assert.rejects(tuple.setCallPresence("afk"), /you're in a sidebar/);
 });
 
+test("sidebar commands use canonical CLI arguments and preserve values", async () => {
+  fake("process.stdout.write('{}');");
+  await tuple.listSidebars();
+  await tuple.listSidebars("call-id");
+  await tuple.startSidebar("person@example.com", "Title with spaces");
+  await tuple.joinSidebar(7);
+  await tuple.inviteToSidebar("person@example.com");
+  await tuple.leaveSidebar();
+  await tuple.setSidebarTitle("");
+  assert.deepEqual(calls(), [
+    ["--format", "json", "sidebar", "list"],
+    ["--format", "json", "sidebar", "list", "--call", "call-id"],
+    ["--format", "json", "sidebar", "start", "person@example.com", "--title", "Title with spaces"],
+    ["--format", "json", "sidebar", "join", "7"],
+    ["--format", "json", "sidebar", "invite", "person@example.com"],
+    ["--format", "json", "sidebar", "leave"],
+    ["--format", "json", "sidebar", "title", ""],
+  ]);
+});
+
+test("sidebar support failures distinguish updates from unsupported calls", async () => {
+  fake(`process.stderr.write('{"error":"unknown command \\\\"sidebar\\\\" for \\\\"tuple\\\\""}'); process.exitCode = 1;`);
+  await assert.rejects(
+    tuple.listSidebars(),
+    (error) => error.kind === TupleErrorKind.CapabilityUnavailable && /Update Tuple/.test(error.message),
+  );
+  fake(`process.stderr.write('this call has no sidebars; sidebars are on team room calls'); process.exitCode = 1;`);
+  await assert.rejects(
+    tuple.listSidebars(),
+    (error) => error.kind === TupleErrorKind.CapabilityUnavailable && /team room calls/.test(error.message),
+  );
+});
+
+test("Go Back to Main leaves only a real sidebar", async () => {
+  const messages = [];
+  const failures = [];
+  const commandLoad = require("./load-typescript.cjs")(binary, {
+    "@raycast/api": {
+      getPreferenceValues: () => ({ tuplePath: binary }),
+      showHUD: async (message) => messages.push(message),
+    },
+    "@raycast/utils": { showFailureToast: async (error) => failures.push(error) },
+  });
+  const command = commandLoad("src/leave-sidebar.ts").default;
+  const sidebarState = (groupId) =>
+    JSON.stringify({
+      call_id: "call-id",
+      groups: [
+        { id: 0, is_main: true, title: "", members: [], invited: [] },
+        {
+          id: 7,
+          is_main: false,
+          title: "Release",
+          members: [{ id: 1, full_name: "You", email: "you@example.com", session_id: null, is_self: groupId === 7 }],
+          invited: [],
+        },
+      ],
+      invites: [],
+    });
+  fake(`if (args[3] === 'list') process.stdout.write(${JSON.stringify(sidebarState(7))}); else process.stdout.write('{}');`);
+  await command();
+  assert.deepEqual(calls(), [
+    ["--format", "json", "sidebar", "list"],
+    ["--format", "json", "sidebar", "leave"],
+  ]);
+  assert.deepEqual(messages, ["Back in Main"]);
+  const mainState = JSON.stringify({
+    call_id: "call-id",
+    groups: [
+      {
+        id: 0,
+        is_main: true,
+        title: "",
+        members: [{ id: 1, full_name: "You", email: "you@example.com", session_id: null, is_self: true }],
+        invited: [],
+      },
+    ],
+    invites: [],
+  });
+  fake(`if (args[3] === 'list') process.stdout.write(${JSON.stringify(mainState)}); else process.stdout.write('{}');`);
+  await command();
+  assert.deepEqual(calls(), [["--format", "json", "sidebar", "list"]]);
+  assert.deepEqual(messages.at(-1), "Already in Main");
+  assert.deepEqual(failures, []);
+});
+
 test("presence hotkey commands guard idle calls and invoke each canonical mode", async () => {
   const messages = [];
   const failures = [];

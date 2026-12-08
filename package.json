@@ -112,6 +112,18 @@
       "mode": "no-view"
     },
     {
+      "name": "manage-sidebars",
+      "title": "Manage Sidebars",
+      "description": "See Main and sidebars, join or leave them, start or invite people, and rename your sidebar.",
+      "mode": "view"
+    },
+    {
+      "name": "leave-sidebar",
+      "title": "Go Back to Main",
+      "description": "Leave your sidebar and return to Main without hanging up the call.",
+      "mode": "no-view"
+    },
+    {
       "name": "hang-up",
       "title": "End Call",
       "description": "Hang up the active call.",

@@ -1,4 +1,4 @@
-import { Clipboard, Color, Icon, Image, MenuBarExtra, showHUD } from "@raycast/api";
+import { Clipboard, Color, Icon, Image, LaunchType, launchCommand, MenuBarExtra, showHUD } from "@raycast/api";
 import { showFailureToast, usePromise } from "@raycast/utils";
 import { captureContext } from "./lib/ai";
 import { useTupleJson } from "./lib/hooks";
@@ -9,6 +9,9 @@ import {
   getActiveCall,
   classifyError,
   hangUpCall,
+  joinSidebar,
+  leaveSidebar,
+  listSidebars,
   muteCall,
   setCallPresence,
   startCapture,
@@ -16,7 +19,17 @@ import {
   stopWebcam,
   unmuteCall,
 } from "./lib/tuple";
-import { callPeople, CallPresence, CallViewParticipant, Contact, TupleErrorKind } from "./lib/types";
+import {
+  callPeople,
+  CallPresence,
+  CallViewParticipant,
+  Contact,
+  currentSidebarGroup,
+  sidebarGroupName,
+  sidebarPersonName,
+  SidebarList,
+  TupleErrorKind,
+} from "./lib/types";
 
 export default function ActiveCallMenuBar() {
   const call = usePromise(getActiveCall, [], { onError: () => {} });
@@ -27,6 +40,10 @@ export default function ActiveCallMenuBar() {
 
   const contacts = useTupleJson<Contact[]>(["contacts", "list", "--status", "online"], {
     execute: Boolean(activeCall),
+  });
+  const sidebars = usePromise((callId: string) => listSidebars(callId), [activeCall?.call_id ?? ""], {
+    execute: Boolean(activeCall?.presence),
+    onError: () => {},
   });
 
   if (realError) {
@@ -93,6 +110,13 @@ export default function ActiveCallMenuBar() {
           }
         />
         <PresenceSubmenu current={activeCall.presence} onChange={call.revalidate} />
+        <SidebarSubmenu
+          list={sidebars.error ? undefined : sidebars.data}
+          onChange={() => {
+            sidebars.revalidate();
+            call.revalidate();
+          }}
+        />
         <AddPersonSubmenu contacts={onlineContacts} onChange={call.revalidate} />
         <MenuBarExtra.Item
           title="Copy AI Context"
@@ -133,6 +157,51 @@ function PresenceSubmenu({ current, onChange }: { current: CallPresence | undefi
           />
         );
       })}
+    </MenuBarExtra.Submenu>
+  );
+}
+
+/** Sidebar movement appears only on team room calls whose Tuple build exposes groups. */
+function SidebarSubmenu({ list, onChange }: { list: SidebarList | undefined; onChange: () => void }) {
+  if (!list) return null;
+  const current = currentSidebarGroup(list.groups);
+  if (!current) return null;
+
+  return (
+    <MenuBarExtra.Submenu
+      title={`Location: ${current.is_main ? "Main" : sidebarGroupName(current)}`}
+      icon={current.is_main ? Icon.House : Icon.TwoPeople}
+    >
+      {list.groups.map((group) => {
+        const selected = group.id === current.id;
+        const members = group.members.map((person) => (person.is_self ? "You" : sidebarPersonName(person)));
+        const subtitle = `${selected ? "Current — " : ""}${members.join(", ") || "No one"}`;
+        return (
+          <MenuBarExtra.Item
+            key={group.id}
+            title={sidebarGroupName(group)}
+            subtitle={subtitle}
+            icon={group.is_main ? Icon.House : Icon.TwoPeople}
+            onAction={() => {
+              if (selected) return;
+              runAction(async () => {
+                if (group.is_main) {
+                  await leaveSidebar();
+                  await showHUD("Back in Main");
+                } else {
+                  await joinSidebar(group.id);
+                  await showHUD(`Joined ${sidebarGroupName(group)}`);
+                }
+              }, onChange);
+            }}
+          />
+        );
+      })}
+      <MenuBarExtra.Item
+        title="Manage Sidebars…"
+        icon={Icon.Pencil}
+        onAction={() => launchCommand({ name: "manage-sidebars", type: LaunchType.UserInitiated })}
+      />
     </MenuBarExtra.Submenu>
   );
 }

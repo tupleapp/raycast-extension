@@ -16,6 +16,7 @@ const socket = path.join(scratch, "tuple.sock");
 const previousHost = process.env.TUPLE_HOST;
 const requests = [];
 const presenceRequests = [];
+const sidebarRequests = [];
 let voiceEnabled = true;
 let disableDuringRead = false;
 const note = {
@@ -42,10 +43,21 @@ const server = http.createServer((req, res) => {
       JSON.stringify({
         current_call: {
           id: "call-id",
-          participants: [],
+          participants: [
+            {
+              id: 7,
+              full_name: "Riley Chen",
+              email: "riley@example.com",
+              session_id: "session-id",
+              group_id: 7,
+            },
+          ],
           presence: "present",
           group_id: 0,
-          groups: { "0": { id: 0, is_main: true, title: "" } },
+          groups: {
+            "0": { id: 0, is_main: true, title: "" },
+            "7": { id: 7, is_main: false, title: "Release" },
+          },
         },
       }),
     );
@@ -59,6 +71,20 @@ const server = http.createServer((req, res) => {
     });
     return;
   }
+  if ((req.method === "POST" || req.method === "PATCH") && url.pathname.startsWith("/call/current/groups")) {
+    let body = "";
+    req.on("data", (chunk) => (body += chunk));
+    req.on("end", () => {
+      sidebarRequests.push({ method: req.method, path: url.pathname, body: body ? JSON.parse(body) : null });
+      if (req.method === "POST" && url.pathname === "/call/current/groups") {
+        return res.end(JSON.stringify({ id: 8 }));
+      }
+      res.statusCode = 204;
+      res.end();
+    });
+    return;
+  }
+  if (req.method === "GET" && url.pathname === "/call/call-id/notifications") return res.end(JSON.stringify([]));
   if (url.pathname.startsWith("/voice-notes")) {
     if (disableDuringRead) voiceEnabled = false;
     if (!voiceEnabled) {
@@ -151,6 +177,38 @@ test("actual CLI stops the webcam on the named call and reports an ended call", 
 test("actual CLI sends canonical presence updates", async () => {
   await tuple.setCallPresence("focused");
   assert.deepEqual(presenceRequests, [{ method: "PUT", path: "/call/current/presence", body: { presence: "focused" } }]);
+});
+
+
+test("actual CLI manages sidebars through canonical routes", async () => {
+  const list = await tuple.listSidebars();
+  assert.equal(list.call_id, "call-id");
+  assert.equal(list.groups[0].is_main, true);
+  assert.equal(list.groups[0].members[0].is_self, true);
+  assert.equal(list.groups[1].title, "Release");
+
+  const before = sidebarRequests.length;
+  await tuple.startSidebar("riley@example.com", "Release");
+  await tuple.joinSidebar(7);
+  await tuple.inviteToSidebar("riley@example.com");
+  await tuple.leaveSidebar();
+  await tuple.setSidebarTitle("");
+  assert.deepEqual(sidebarRequests.slice(before), [
+    {
+      method: "POST",
+      path: "/call/current/groups",
+      body: { user_id: 7, session_id: "session-id" },
+    },
+    { method: "PATCH", path: "/call/current/groups/8", body: { title: "Release" } },
+    { method: "POST", path: "/call/current/groups/7/join", body: null },
+    {
+      method: "POST",
+      path: "/call/current/groups/current/invites",
+      body: { user_id: 7, session_id: "session-id" },
+    },
+    { method: "POST", path: "/call/current/groups/main/join", body: null },
+    { method: "PATCH", path: "/call/current/groups/current", body: { title: "" } },
+  ]);
 });
 
 test("actual CLI supplies operating guides rather than bootstrap pointers alone", async () => {

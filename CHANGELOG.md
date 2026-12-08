@@ -1,9 +1,11 @@
 # Tuple Changelog
 
-## [Call Presence] - 2026-12-08
+## [Call Presence and Sidebars] - 2026-12-08
 
 - Add Change Presence plus hotkey-friendly Set Presence commands for Present, Listening, Focused, and AFK.
 - Show and change the current team room presence from Active Call.
+- Add Manage Sidebars to start, join, invite, rename, leave, and accept invites to team room sidebars.
+- Show the current Main/sidebar location and move between groups from Active Call, with a hotkey-friendly Go Back to Main command.
 
 ## [Stop Webcam] - 2026-11-25
 

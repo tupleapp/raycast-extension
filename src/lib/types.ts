@@ -253,6 +253,64 @@ export interface StateSummary {
   call: CallView | null;
 }
 
+export interface SidebarPerson {
+  id: number;
+  full_name: string;
+  email: string;
+  session_id?: string | null;
+  is_self: boolean;
+}
+
+export interface SidebarGroup {
+  id: number;
+  is_main: boolean;
+  title: string;
+  members: SidebarPerson[];
+  invited: SidebarPerson[];
+}
+
+export interface SidebarInvite {
+  id: string;
+  kind: string;
+  sender?: {
+    name?: string;
+    user?: { id: number; full_name: string; email?: string };
+  };
+}
+
+export interface SidebarList {
+  call_id: string;
+  groups: SidebarGroup[];
+  invites: SidebarInvite[];
+}
+
+export function currentSidebarGroup(groups: SidebarGroup[]): SidebarGroup | undefined {
+  return groups.find((group) => group.members.some((member) => member.is_self));
+}
+
+/** Everyone on the call except the local user, deduplicated across Main, sidebars, and invite lists. */
+export function sidebarPeople(groups: SidebarGroup[]): SidebarPerson[] {
+  const seen = new Set<number>();
+  const people: SidebarPerson[] = [];
+  for (const group of groups) {
+    for (const person of [...group.members, ...group.invited]) {
+      if (person.is_self || seen.has(person.id)) continue;
+      seen.add(person.id);
+      people.push(person);
+    }
+  }
+  return people;
+}
+
+export function sidebarGroupName(group: SidebarGroup): string {
+  if (group.is_main) return "Main";
+  return group.title ? `Sidebar ${group.id} · ${group.title}` : `Sidebar ${group.id}`;
+}
+
+export function sidebarPersonName(person: SidebarPerson): string {
+  return person.full_name || person.email;
+}
+
 export interface CaptureRecord {
   id: number;
   type: string;

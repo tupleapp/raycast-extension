@@ -24,8 +24,8 @@ extension wraps the local `tuple` command-line tool.
   Idle contacts remain online and callable, with an Idle label beside their name.
   Idle machines can be called directly; a machine already in a call stays visible without an invalid call action.
 - **Active Call** — A menu-bar command showing your current call. Mute/unmute, start or stop
-  Capture, stop your webcam, change presence on a team room call, add a person, copy an AI context prompt,
-  or leave the call — without leaving the menu bar.
+  Capture, stop your webcam, change presence or move between Main and sidebars on a team room call,
+  add a person, copy an AI context prompt, or leave the call — without leaving the menu bar.
 - **Change Presence** — Choose Present, Listening, Focused, or AFK on a team room call, with the
   current mode marked. Listening means kinda paying attention: you hear Main quietly with your mic and
   screen share off. Focused means heads down and AFK means elsewhere: both hear no one with your mic,
@@ -33,6 +33,11 @@ extension wraps the local `tuple` command-line tool.
   Tuple version with call presence.
 - **Set Presence: Present**, **Listening**, **Focused**, and **AFK** — Hotkey-friendly no-view
   commands for changing modes directly from the keyboard.
+- **Manage Sidebars** — See Main and every sidebar on a team room call, join one or go back to Main,
+  start a sidebar with someone, invite people into your current sidebar, rename it, and accept sidebar
+  invites. Requires a Tuple version with call groups.
+- **Go Back to Main** — Hotkey-friendly no-view command that leaves your sidebar without hanging up
+  the call.
 - **Send Reaction** — Search the sound and webcam reactions offered by your installed Tuple CLI,
   then send one to your active call. Bind the picker to a global hotkey. Choices are loaded when
   you open it and checked again before sending, so CLI additions and removals need no extension

@@ -9,6 +9,7 @@ import {
   Contact,
   OngoingCall,
   Room,
+  SidebarList,
   StoredCall,
   CaptureMatch,
   CanonicalCall,
@@ -213,6 +214,71 @@ export async function listRooms(...extraArgs: string[]): Promise<Room[]> {
   return (await runTupleJson<Room[]>(["rooms", "list", "--members", ...extraArgs])) ?? [];
 }
 
+function missingTupleCommand(error: unknown, command: string): boolean {
+  const tupleError = classifyError(error);
+  const text = `${tupleError.message}\n${tupleError.detail ?? ""}`;
+  return (
+    tupleError.kind === TupleErrorKind.CapabilityUnavailable ||
+    (text.includes("unknown command") && text.includes(`"${command}"`))
+  );
+}
+
+function classifySidebarError(error: unknown): TupleError {
+  const tupleError = classifyError(error);
+  if (missingTupleCommand(error, "sidebar")) {
+    return new TupleError(
+      TupleErrorKind.CapabilityUnavailable,
+      "Update Tuple to manage sidebars from Raycast.",
+      tupleError.detail,
+    );
+  }
+  if (tupleError.detail?.includes("this call has no sidebars")) {
+    return new TupleError(
+      TupleErrorKind.CapabilityUnavailable,
+      "This call does not have sidebars; sidebars are on team room calls.",
+      tupleError.detail,
+    );
+  }
+  return tupleError;
+}
+
+/** Read Main, every sidebar, their members, and pending invites through the canonical CLI. */
+export async function listSidebars(callId?: string): Promise<SidebarList> {
+  try {
+    return await runTupleJson<SidebarList>(["sidebar", "list", ...(callId ? ["--call", callId] : [])]);
+  } catch (error) {
+    throw classifySidebarError(error);
+  }
+}
+
+async function runSidebarAction(args: string[]): Promise<void> {
+  try {
+    await runTupleAction(args);
+  } catch (error) {
+    throw classifySidebarError(error);
+  }
+}
+
+export function startSidebar(person: string, title?: string): Promise<void> {
+  return runSidebarAction(["sidebar", "start", person, ...(title ? ["--title", title] : [])]);
+}
+
+export function joinSidebar(sidebarId: number | string): Promise<void> {
+  return runSidebarAction(["sidebar", "join", String(sidebarId)]);
+}
+
+export function inviteToSidebar(person: string): Promise<void> {
+  return runSidebarAction(["sidebar", "invite", person]);
+}
+
+export function leaveSidebar(): Promise<void> {
+  return runSidebarAction(["sidebar", "leave"]);
+}
+
+export function setSidebarTitle(title: string): Promise<void> {
+  return runSidebarAction(["sidebar", "title", title]);
+}
+
 async function runTupleAction(args: string[], timeout?: number): Promise<void> {
   await runTuple(jsonArgs(...args), timeout);
 }
@@ -278,10 +344,7 @@ export async function setCallPresence(presence: CallPresence): Promise<void> {
     await runTupleAction(["call", "presence", presence]);
   } catch (error) {
     const tupleError = classifyError(error);
-    if (
-      tupleError.kind === TupleErrorKind.CapabilityUnavailable ||
-      (tupleError.message.includes("unknown command") && tupleError.message.includes('"presence"'))
-    ) {
+    if (missingTupleCommand(error, "presence")) {
       throw new TupleError(
         TupleErrorKind.CapabilityUnavailable,
         "Update Tuple to change presence from Raycast.",
