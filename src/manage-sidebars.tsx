@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Form, Icon, List, showHUD, showToast, Toast, useNavigation } from "@raycast/api";
+import { Action, ActionPanel, Form, Icon, List, showToast, Toast, useNavigation } from "@raycast/api";
 import { showFailureToast, usePromise } from "@raycast/utils";
 import { useState } from "react";
 import { TupleErrorEmptyView } from "./lib/empty-state";
@@ -27,7 +27,7 @@ export default function ManageSidebars() {
     setActing(true);
     try {
       await action();
-      await showHUD(success);
+      await showToast({ style: Toast.Style.Success, title: success });
       await sidebars.revalidate();
     } catch (error) {
       await showFailureToast(error, { title: "Sidebar Action Failed" });
@@ -246,7 +246,10 @@ function StartSidebarForm({ people, onComplete }: { people: SidebarPerson[]; onC
               try {
                 const title = values.title.trim();
                 await startSidebar(person.email, title || undefined);
-                await showHUD(`${sidebarPersonName(person)} invited to your sidebar`);
+                await showToast({
+                  style: Toast.Style.Success,
+                  title: `${sidebarPersonName(person)} invited to your sidebar`,
+                });
                 pop();
                 onComplete();
               } catch (error) {
@@ -293,7 +296,10 @@ function InviteSidebarForm({ people, onComplete }: { people: SidebarPerson[]; on
               setSubmitting(true);
               try {
                 await inviteToSidebar(person.email);
-                await showHUD(`${sidebarPersonName(person)} invited to your sidebar`);
+                await showToast({
+                  style: Toast.Style.Success,
+                  title: `${sidebarPersonName(person)} invited to your sidebar`,
+                });
                 pop();
                 onComplete();
               } catch (error) {
@@ -342,7 +348,10 @@ function RenameSidebarForm({ group, onComplete }: { group: SidebarGroup; onCompl
               setSubmitting(true);
               try {
                 await setSidebarTitle(title);
-                await showHUD(title ? `Sidebar titled “${title}”` : "Sidebar title cleared");
+                await showToast({
+                  style: Toast.Style.Success,
+                  title: title ? `Sidebar titled “${title}”` : "Sidebar title cleared",
+                });
                 pop();
                 onComplete();
               } catch (error) {
