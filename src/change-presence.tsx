@@ -28,7 +28,7 @@ export default function ChangePresence() {
 
   return (
     <List isLoading={call.isLoading || setting} searchBarPlaceholder="Choose your Tuple presence">
-      {activeCall && (
+      {activeCall?.presence && (
         <List.Section title="Team Room Presence">
           {presenceOptions.map((option) => {
             const current = option.value === currentPresence;
@@ -55,6 +55,18 @@ export default function ChangePresence() {
           })}
         </List.Section>
       )}
+      {activeCall && !activeCall.presence && !call.isLoading ? (
+        <List.EmptyView
+          icon={Icon.Moon}
+          title="Presence Unavailable"
+          description="This call does not expose presence. Presence requires a team room call and a Tuple version with call presence."
+          actions={
+            <ActionPanel>
+              <Action title="Refresh Presence" icon={Icon.ArrowClockwise} onAction={call.revalidate} />
+            </ActionPanel>
+          }
+        />
+      ) : null}
       {call.error ? <TupleErrorEmptyView error={call.error} onRetry={call.revalidate} /> : null}
     </List>
   );
