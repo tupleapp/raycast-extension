@@ -18,9 +18,16 @@ import {
 export default function ManageSidebars() {
   const sidebars = usePromise(listSidebars, [], { onError: () => {} });
   const [acting, setActing] = useState(false);
+  const [selectedItemId, setSelectedItemId] = useState<string>();
   const list = sidebars.error ? undefined : sidebars.data;
   const current = list ? currentSidebarGroup(list.groups) : undefined;
   const people = list ? sidebarPeople(list.groups) : [];
+
+  async function refreshAndSelectCurrent() {
+    const updated = await sidebars.revalidate();
+    const updatedCurrent = currentSidebarGroup(updated.groups);
+    if (updatedCurrent) setSelectedItemId(`group-${updatedCurrent.id}`);
+  }
 
   async function runSidebarAction(action: () => Promise<void>, success: string) {
     if (acting) return;
@@ -28,7 +35,7 @@ export default function ManageSidebars() {
     try {
       await action();
       await showToast({ style: Toast.Style.Success, title: success });
-      await sidebars.revalidate();
+      await refreshAndSelectCurrent();
     } catch (error) {
       await showFailureToast(error, { title: "Sidebar Action Failed" });
     } finally {
@@ -37,7 +44,11 @@ export default function ManageSidebars() {
   }
 
   return (
-    <List isLoading={sidebars.isLoading || acting} searchBarPlaceholder="Search sidebars or people">
+    <List
+      isLoading={sidebars.isLoading || acting}
+      searchBarPlaceholder="Search sidebars or people"
+      selectedItemId={selectedItemId}
+    >
       {list && list.invites.length > 0 ? (
         <List.Section title="Pending Invites">
           {list.invites.map((invite) => (
@@ -51,7 +62,7 @@ export default function ManageSidebars() {
         </List.Section>
       ) : null}
       {list ? (
-        <List.Section title="On This Call">
+        <List.Section title="On This Call" subtitle={people.length === 0 ? "No one else is on this call" : undefined}>
           {list.groups.map((group) => (
             <SidebarGroupItem
               key={group.id}
@@ -60,24 +71,13 @@ export default function ManageSidebars() {
               currentGroup={current}
               people={people}
               revalidate={sidebars.revalidate}
+              refreshAndSelectCurrent={refreshAndSelectCurrent}
               run={runSidebarAction}
             />
           ))}
         </List.Section>
       ) : null}
       {sidebars.error ? <SidebarErrorView error={sidebars.error} onRetry={sidebars.revalidate} /> : null}
-      {list && people.length === 0 ? (
-        <List.EmptyView
-          icon={Icon.TwoPeople}
-          title="No One Else on This Call"
-          description="Start sidebars with other people after they join the call."
-          actions={
-            <ActionPanel>
-              <Action title="Refresh Sidebars" icon={Icon.ArrowClockwise} onAction={sidebars.revalidate} />
-            </ActionPanel>
-          }
-        />
-      ) : null}
     </List>
   );
 }
@@ -139,6 +139,7 @@ function SidebarGroupItem({
   currentGroup,
   people,
   revalidate,
+  refreshAndSelectCurrent,
   run,
 }: {
   group: SidebarGroup;
@@ -146,6 +147,7 @@ function SidebarGroupItem({
   currentGroup: SidebarGroup | undefined;
   people: SidebarPerson[];
   revalidate: () => void;
+  refreshAndSelectCurrent: () => Promise<void>;
   run: (action: () => Promise<void>, success: string) => void;
 }) {
   const members = group.members.map((person) => (person.is_self ? "You" : sidebarPersonName(person)));
@@ -163,14 +165,12 @@ function SidebarGroupItem({
 
   return (
     <List.Item
+      id={`group-${group.id}`}
       title={sidebarGroupName(group)}
       subtitle={subtitle}
       icon={group.is_main ? Icon.House : Icon.TwoPeople}
       keywords={[sidebarGroupName(group), "sidebar", group.is_main ? "main" : "group", ...members, ...invited]}
-      accessories={[
-        ...(current ? [{ text: "Current", icon: Icon.CheckCircle }] : []),
-        ...(!group.is_main ? [{ text: `ID ${group.id}` }] : []),
-      ]}
+      accessories={current ? [{ text: "Current", icon: Icon.CheckCircle }] : []}
       actions={
         <ActionPanel>
           {current ? (
@@ -179,7 +179,7 @@ function SidebarGroupItem({
                 <Action.Push
                   title="Start Sidebar"
                   icon={Icon.Plus}
-                  target={<StartSidebarForm people={people} onComplete={revalidate} />}
+                  target={<StartSidebarForm people={people} onComplete={refreshAndSelectCurrent} />}
                 />
               ) : null
             ) : (
@@ -198,21 +198,21 @@ function SidebarGroupItem({
             <Action.Push
               title="Start Sidebar…"
               icon={Icon.Plus}
-              target={<StartSidebarForm people={people} onComplete={revalidate} />}
+              target={<StartSidebarForm people={people} onComplete={refreshAndSelectCurrent} />}
             />
           ) : null}
           {current && !group.is_main && inviteCandidates.length > 0 ? (
             <Action.Push
               title="Invite to Sidebar…"
               icon={Icon.AddPerson}
-              target={<InviteSidebarForm people={inviteCandidates} onComplete={revalidate} />}
+              target={<InviteSidebarForm people={inviteCandidates} onComplete={refreshAndSelectCurrent} />}
             />
           ) : null}
           {current && !group.is_main ? (
             <Action.Push
               title="Rename Sidebar…"
               icon={Icon.Pencil}
-              target={<RenameSidebarForm group={group} onComplete={revalidate} />}
+              target={<RenameSidebarForm group={group} onComplete={refreshAndSelectCurrent} />}
             />
           ) : null}
           <Action title="Refresh Sidebars" icon={Icon.ArrowClockwise} onAction={revalidate} />
