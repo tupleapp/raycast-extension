@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { promisify } from "node:util";
+import { setTimeout as delay } from "node:timers/promises";
 import { Alert, confirmAlert, getPreferenceValues } from "@raycast/api";
 import {
   CallPresence,
@@ -14,6 +15,7 @@ import {
   CaptureMatch,
   CanonicalCall,
   StateSummary,
+  currentSidebarGroup,
   CaptureRecord,
   ExportReceipt,
   TupleError,
@@ -259,24 +261,83 @@ async function runSidebarAction(args: string[]): Promise<void> {
   }
 }
 
-export function startSidebar(person: string, title?: string): Promise<void> {
-  return runSidebarAction(["sidebar", "start", person, ...(title ? ["--title", title] : [])]);
+function callSelector(callId?: string): string[] {
+  return callId ? ["--call", callId] : [];
 }
 
-export function joinSidebar(sidebarId: number | string): Promise<void> {
-  return runSidebarAction(["sidebar", "join", String(sidebarId)]);
+export async function startSidebar(person: string, title?: string, callId?: string): Promise<number> {
+  try {
+    const group = await runTupleJson<{ id: number }>([
+      "sidebar",
+      "start",
+      person,
+      ...(title ? [`--title=${title}`] : []),
+      ...callSelector(callId),
+    ]);
+    if (!Number.isSafeInteger(group?.id)) throw new Error("Tuple didn’t report the new sidebar.");
+    return group.id;
+  } catch (error) {
+    throw classifySidebarError(error);
+  }
 }
 
-export function inviteToSidebar(person: string): Promise<void> {
-  return runSidebarAction(["sidebar", "invite", person]);
+export function joinSidebar(sidebarId: number | string, callId?: string): Promise<void> {
+  return runSidebarAction(["sidebar", "join", String(sidebarId), ...callSelector(callId)]);
 }
 
-export function leaveSidebar(): Promise<void> {
-  return runSidebarAction(["sidebar", "leave"]);
+export function inviteToSidebar(person: string, callId?: string): Promise<void> {
+  return runSidebarAction(["sidebar", "invite", person, ...callSelector(callId)]);
 }
 
-export function setSidebarTitle(title: string): Promise<void> {
-  return runSidebarAction(["sidebar", "title", "--", title]);
+export function leaveSidebar(callId?: string): Promise<void> {
+  return runSidebarAction(["sidebar", "leave", ...callSelector(callId)]);
+}
+
+export function setSidebarTitle(title: string, callId?: string): Promise<void> {
+  return runSidebarAction(["sidebar", "title", ...callSelector(callId), "--", title]);
+}
+
+export async function confirmSidebarChange(callId: string, groupId: number, title?: string): Promise<void> {
+  await confirmChange(
+    async () => {
+      const list = await listSidebars(callId);
+      const group = currentSidebarGroup(list.groups);
+      return list.call_id === callId && group?.id === groupId && (title === undefined || (group.title ?? "") === title);
+    },
+    title === undefined
+      ? "Tuple didn’t confirm the move. Refresh to see where you are."
+      : "Tuple didn’t confirm the sidebar title. Refresh to see its current title.",
+  );
+}
+
+export async function confirmSidebarInvite(callId: string, groupId: number, personId: number): Promise<void> {
+  await confirmChange(async () => {
+    const list = await listSidebars(callId);
+    const group = list.groups.find((item) => item.id === groupId);
+    return (
+      list.call_id === callId &&
+      (group?.invited.some((person) => person.id === personId) ||
+        group?.members.some((person) => person.id === personId)) === true
+    );
+  }, "Tuple didn’t confirm the invite. Refresh to check the sidebar.");
+}
+
+export async function goBackToMain(list: SidebarList): Promise<boolean> {
+  const current = currentSidebarGroup(list.groups);
+  const main = list.groups.find((group) => group.is_main);
+  if (!current || !main) throw new Error("Tuple didn’t report your location. Refresh and try again.");
+  if (current.is_main) return false;
+  await leaveSidebar(list.call_id);
+  await confirmSidebarChange(list.call_id, main.id);
+  return true;
+}
+
+async function confirmChange(observed: () => Promise<boolean>, message: string): Promise<void> {
+  for (const wait of [0, 120, 240, 480]) {
+    if (wait) await delay(wait);
+    if (await observed()) return;
+  }
+  throw new Error(message);
 }
 
 async function runTupleAction(args: string[], timeout?: number): Promise<void> {
@@ -339,11 +400,17 @@ export function unmuteCall(): Promise<void> {
 }
 
 /** Set the local user's presence through the canonical CLI introduced with Tuple call groups. */
-export async function setCallPresence(presence: CallPresence): Promise<void> {
+export async function setCallPresence(presence: CallPresence, callId?: string): Promise<void> {
   try {
-    await runTupleAction(["call", "presence", presence]);
+    await runTupleAction(["call", "presence", presence, ...callSelector(callId)]);
   } catch (error) {
     const tupleError = classifyError(error);
+    if (tupleError.message.includes("you're in a sidebar")) {
+      throw new TupleError(TupleErrorKind.CapabilityUnavailable, "Go Back to Main before changing presence.");
+    }
+    if (tupleError.message.includes("this call has no presence")) {
+      throw new TupleError(TupleErrorKind.CapabilityUnavailable, "Presence is only available in team room calls.");
+    }
     if (missingTupleCommand(error, "presence")) {
       throw new TupleError(
         TupleErrorKind.CapabilityUnavailable,
@@ -353,6 +420,17 @@ export async function setCallPresence(presence: CallPresence): Promise<void> {
     }
     throw tupleError;
   }
+}
+
+export async function setAndConfirmCallPresence(callId: string, presence: CallPresence): Promise<void> {
+  await setCallPresence(presence, callId);
+  await confirmChange(async () => {
+    const state = await getStateSummary();
+    if (!state.in_call || state.call?.call_id !== callId) {
+      throw new Error("The active call changed. Refresh and try again.");
+    }
+    return state.call.presence === presence;
+  }, "Tuple didn’t confirm the presence change. Refresh to see your current presence.");
 }
 
 export function hangUpCall(): Promise<void> {

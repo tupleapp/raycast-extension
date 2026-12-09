@@ -304,11 +304,20 @@ export function sidebarPeople(groups: SidebarGroup[]): SidebarPerson[] {
 
 export function sidebarGroupName(group: SidebarGroup): string {
   if (group.is_main) return "Main";
-  return group.title ? `Sidebar ${group.id} · ${group.title}` : `Sidebar ${group.id}`;
+  return group.title?.trim() || "Sidebar";
+}
+
+export function sidebarMemberNames(group: SidebarGroup): string[] {
+  return [...new Set(group.members.map((person) => (person.is_self ? "You" : sidebarPersonName(person))))];
+}
+
+export function sidebarGroupLabel(group: SidebarGroup): string {
+  if (group.is_main) return "Main";
+  return [sidebarGroupName(group), sidebarMemberNames(group).join(", ")].filter(Boolean).join(" · ");
 }
 
 export function sidebarPersonName(person: SidebarPerson): string {
-  return person.full_name || person.email;
+  return person.full_name || person.email || "Participant";
 }
 
 export interface CaptureRecord {

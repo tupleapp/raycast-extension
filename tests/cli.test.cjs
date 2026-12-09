@@ -12,7 +12,8 @@ const load = require("./load-typescript.cjs")(binary);
 const tuple = load("src/lib/tuple.ts");
 const voiceNotes = load("src/lib/voice-notes.ts");
 const { escapeMarkdownText } = load("src/lib/capture.ts");
-const { TupleErrorKind, contactCallAction, machineCallAction, primaryPersonalRoom, callPeople } = load("src/lib/types.ts");
+const { TupleErrorKind, contactCallAction, machineCallAction, primaryPersonalRoom, callPeople, sidebarGroupLabel } =
+  load("src/lib/types.ts");
 function fake(body) {
   fs.writeFileSync(log, "");
   fs.writeFileSync(
@@ -82,10 +83,15 @@ test("joining switches only after an already-on-call error and explicit confirma
     "@raycast/api": {
       getPreferenceValues: () => ({ tuplePath: binary }),
       Alert: { ActionStyle: { Destructive: "destructive" } },
-      confirmAlert: async () => { confirmations++; return approved; },
+      confirmAlert: async () => {
+        confirmations++;
+        return approved;
+      },
     },
   })("src/lib/tuple.ts");
-  fake(`if (args.includes('--switch')) process.stdout.write('{}'); else { process.stderr.write('{"kind":"already_on_call","error":"Already on a call","error_code":409}'); process.exitCode = 1; }`);
+  fake(
+    `if (args.includes('--switch')) process.stdout.write('{}'); else { process.stderr.write('{"kind":"already_on_call","error":"Already on a call","error_code":409}'); process.exitCode = 1; }`,
+  );
   assert.equal(await join.joinCall("person@example.com"), false);
   assert.equal(calls().length, 1);
   approved = true;
@@ -153,7 +159,9 @@ test("stderr structured failures win over stdout and prose is never classified",
     tuple.classifyError({ stderr: '{"kind":"transcription_unavailable","error":"empty"}' }).kind,
     TupleErrorKind.CaptureUnavailable,
   );
-  const unavailable = tuple.classifyError({ stderr: '{"kind":"not_connected","error":"Connection suspended","error_code":409}' });
+  const unavailable = tuple.classifyError({
+    stderr: '{"kind":"not_connected","error":"Connection suspended","error_code":409}',
+  });
   assert.equal(unavailable.kind, TupleErrorKind.Unknown);
   assert.equal(unavailable.cliKind, "not_connected");
   assert.equal(unavailable.status, 409);
@@ -164,12 +172,16 @@ test("webcam stop targets the given call and asks for a Tuple update when the CL
   fake("");
   await tuple.stopWebcam("call-id");
   assert.deepEqual(calls(), [["--format", "json", "webcam", "stop", "--call", "call-id"]]);
-  fake(`process.stderr.write('{"error":"unknown command \\\\"webcam\\\\" for \\\\"tuple\\\\""}'); process.exitCode = 1;`);
+  fake(
+    `process.stderr.write('{"error":"unknown command \\\\"webcam\\\\" for \\\\"tuple\\\\""}'); process.exitCode = 1;`,
+  );
   await assert.rejects(
     tuple.stopWebcam("call-id"),
     (error) => error.kind === TupleErrorKind.CapabilityUnavailable && /Update Tuple/.test(error.message),
   );
-  fake(`process.stderr.write('{"error":"this app has no camera","error_code":501,"kind":"unsupported"}'); process.exitCode = 1;`);
+  fake(
+    `process.stderr.write('{"error":"this app has no camera","error_code":501,"kind":"unsupported"}'); process.exitCode = 1;`,
+  );
   await assert.rejects(tuple.stopWebcam("call-id"), (error) => error.message === "this app has no camera");
 });
 
@@ -198,20 +210,27 @@ test("voice note reads preserve filters, metadata, and transcript text", async (
     state: "ready",
     transcript: null,
   };
-  fake(`process.stdout.write(args.includes('--help') ? '  voice-notes   Voice notes\\n' : args.includes('transcript') ? JSON.stringify({id:'note-id',state:'done',text:'Lunch at noon?'}) : ${JSON.stringify(JSON.stringify([note]))});`);
+  fake(
+    `process.stdout.write(args.includes('--help') ? '  voice-notes   Voice notes\\n' : args.includes('transcript') ? JSON.stringify({id:'note-id',state:'done',text:'Lunch at noon?'}) : ${JSON.stringify(JSON.stringify([note]))});`,
+  );
   for (const filter of ["received", "sent", "unheard", "all"]) {
     assert.deepEqual(await voiceNotes.listVoiceNotes(filter), [note]);
   }
   assert.deepEqual(await voiceNotes.getVoiceNoteTranscript("note-id"), {
-    id: "note-id", state: "done", text: "Lunch at noon?",
+    id: "note-id",
+    state: "done",
+    text: "Lunch at noon?",
   });
-  assert.deepEqual(calls().filter((args) => args.includes("voice-notes")), [
-    ["--format", "json", "voice-notes", "list", "--received"],
-    ["--format", "json", "voice-notes", "list", "--sent"],
-    ["--format", "json", "voice-notes", "list", "--received", "--unheard"],
-    ["--format", "json", "voice-notes", "list"],
-    ["--format", "json", "voice-notes", "transcript", "note-id", "--timeout", "2m"],
-  ]);
+  assert.deepEqual(
+    calls().filter((args) => args.includes("voice-notes")),
+    [
+      ["--format", "json", "voice-notes", "list", "--received"],
+      ["--format", "json", "voice-notes", "list", "--sent"],
+      ["--format", "json", "voice-notes", "list", "--received", "--unheard"],
+      ["--format", "json", "voice-notes", "list"],
+      ["--format", "json", "voice-notes", "transcript", "note-id", "--timeout", "2m"],
+    ],
+  );
 });
 
 test("voice notes disappear without errors when disabled or removed between discovery and use", async () => {
@@ -234,9 +253,13 @@ test("voice notes disappear without errors when disabled or removed between disc
 test("available voice notes keep empty lists distinct from absence and surface real failures", async () => {
   fake(`process.stdout.write(args.includes('--help') ? '  voice-notes  Voice notes\\n' : 'null');`);
   assert.deepEqual(await voiceNotes.listVoiceNotes(), []);
-  fake(`if (args.includes('--help')) process.stdout.write('  voice-notes  Voice notes\\n'); else { process.stderr.write('{"kind":"other_mac","error":"Encrypted for another Mac"}'); process.exitCode = 1; }`);
+  fake(
+    `if (args.includes('--help')) process.stdout.write('  voice-notes  Voice notes\\n'); else { process.stderr.write('{"kind":"other_mac","error":"Encrypted for another Mac"}'); process.exitCode = 1; }`,
+  );
   await assert.rejects(voiceNotes.getVoiceNoteTranscript("note-id"), /Encrypted for another Mac/);
-  fake(`process.stdout.write(args.includes('--help') ? '  voice-notes  Voice notes\\n' : '{"id":"note-id","state":"transcribing"}');`);
+  fake(
+    `process.stdout.write(args.includes('--help') ? '  voice-notes  Voice notes\\n' : '{"id":"note-id","state":"transcribing"}');`,
+  );
   await assert.rejects(voiceNotes.getVoiceNoteTranscript("note-id"), /incomplete voice note transcript/);
 });
 
@@ -317,10 +340,13 @@ test("Connect includes version-matched guides without launching an agent", async
     assert.ok(prompt.includes(section));
   }
   await tuple.getConnectPrompt();
-  assert.deepEqual(calls().filter((args) => args.includes("prompt")), [
-    ["connect", "prompt", "--format", "json", "--call", "call-id"],
-    ["connect", "prompt", "--format", "json"],
-  ]);
+  assert.deepEqual(
+    calls().filter((args) => args.includes("prompt")),
+    [
+      ["connect", "prompt", "--format", "json", "--call", "call-id"],
+      ["connect", "prompt", "--format", "json"],
+    ],
+  );
 });
 
 test("bounded recent-call filtering is delegated before the limit", async () => {
@@ -343,8 +369,14 @@ test("room tool exposes only the primary personal room", async () => {
   );
   const listRooms = load("src/tools/list-rooms.ts").default;
   const result = await listRooms();
-  assert.deepEqual(result.personal.map((room) => room.slug), ["newer"]);
-  assert.deepEqual(result.team.map((room) => room.slug), ["team"]);
+  assert.deepEqual(
+    result.personal.map((room) => room.slug),
+    ["newer"],
+  );
+  assert.deepEqual(
+    result.team.map((room) => room.slug),
+    ["team"],
+  );
 });
 
 test("primary-room selection is deterministic and the command joins only that slug", async () => {
@@ -416,7 +448,9 @@ test("old call JSON and malformed Capture records fail the cutover", async () =>
 });
 
 test("read-capture includes the actual guide and every captured category", async () => {
-  fake(`process.stdout.write(args.includes('prompt') ? 'Call bootstrap' : args.includes('guide') ? 'Guide: '+args.at(-1) : ${JSON.stringify(fixture)});`);
+  fake(
+    `process.stdout.write(args.includes('prompt') ? 'Call bootstrap' : args.includes('guide') ? 'Guide: '+args.at(-1) : ${JSON.stringify(fixture)});`,
+  );
   const readCapture = load("src/tools/read-capture.ts").default;
   const result = await readCapture({ callId: "call-id" });
   for (const section of ["Call bootstrap", "Guide: past-calls", "Guide: call-content", "Guide: safety"]) {
@@ -429,15 +463,48 @@ test("read-capture includes the actual guide and every captured category", async
 
 test("active-call tools preserve session state while menu people are unique", async () => {
   const participants = [
-    { id: 7, name: "Riley Chen", email: "riley@example.com", session_id: "mac-a", muted: false, connection_state: "connected" },
-    { id: 7, name: "Riley Chen", email: "riley@example.com", session_id: "mac-b", muted: true, connection_state: "connecting" },
-    { id: 8, name: "Jordan Alvarez", email: "jordan@example.com", session_id: null, muted: null, connection_state: null },
+    {
+      id: 7,
+      name: "Riley Chen",
+      email: "riley@example.com",
+      session_id: "mac-a",
+      muted: false,
+      connection_state: "connected",
+    },
+    {
+      id: 7,
+      name: "Riley Chen",
+      email: "riley@example.com",
+      session_id: "mac-b",
+      muted: true,
+      connection_state: "connecting",
+    },
+    {
+      id: 8,
+      name: "Jordan Alvarez",
+      email: "jordan@example.com",
+      session_id: null,
+      muted: null,
+      connection_state: null,
+    },
   ];
   const view = { call_id: "call-id", muted: false, transcribing: false, active_room_slug: "room", participants };
-  fake(`process.stdout.write(JSON.stringify(args.includes('state') ? {in_call:true,call:${JSON.stringify(view)}} : {id:'call-id',state:'active',participants:[],title:null,summary:null,started_at:null,ended_at:null}));`);
+  fake(
+    `process.stdout.write(JSON.stringify(args.includes('state') ? {in_call:true,call:${JSON.stringify(view)}} : {id:'call-id',state:'active',participants:[],title:null,summary:null,started_at:null,ended_at:null}));`,
+  );
   const result = await load("src/tools/get-active-call.ts").default();
-  assert.deepEqual(result.participants.map((person) => [person.sessionId, person.muted]), [["mac-a", false], ["mac-b", true], [null, null]]);
-  assert.deepEqual(callPeople(participants).map((person) => person.name), ["Riley Chen", "Jordan Alvarez"]);
+  assert.deepEqual(
+    result.participants.map((person) => [person.sessionId, person.muted]),
+    [
+      ["mac-a", false],
+      ["mac-b", true],
+      [null, null],
+    ],
+  );
+  assert.deepEqual(
+    callPeople(participants).map((person) => person.name),
+    ["Riley Chen", "Jordan Alvarez"],
+  );
   assert.equal(participants.length, 3);
 });
 
@@ -470,12 +537,16 @@ test("presence mutations use the canonical call presence command", async () => {
 });
 
 test("presence support failures ask for a Tuple update", async () => {
-  fake(`process.stderr.write('{"kind":"capability_unavailable","error":"capability unavailable","error_code":403}'); process.exitCode = 1;`);
+  fake(
+    `process.stderr.write('{"kind":"capability_unavailable","error":"capability unavailable","error_code":403}'); process.exitCode = 1;`,
+  );
   await assert.rejects(
     tuple.setCallPresence("afk"),
     (error) => error.kind === TupleErrorKind.CapabilityUnavailable && /Update Tuple/.test(error.message),
   );
-  fake(`process.stderr.write('{"error":"unknown command \\\\"presence\\\\" for \\\\"tuple call\\\\""}'); process.exitCode = 1;`);
+  fake(
+    `process.stderr.write('{"error":"unknown command \\\\"presence\\\\" for \\\\"tuple call\\\\""}'); process.exitCode = 1;`,
+  );
   await assert.rejects(
     tuple.setCallPresence("afk"),
     (error) => error.kind === TupleErrorKind.CapabilityUnavailable && /Update Tuple/.test(error.message),
@@ -483,14 +554,14 @@ test("presence support failures ask for a Tuple update", async () => {
   fake(
     `process.stderr.write(${JSON.stringify(JSON.stringify({ error: "you're in a sidebar, where everyone is present" }))}); process.exitCode = 1;`,
   );
-  await assert.rejects(tuple.setCallPresence("afk"), /you're in a sidebar/);
+  await assert.rejects(tuple.setCallPresence("afk"), /Go Back to Main/);
 });
 
 test("sidebar commands use canonical CLI arguments and preserve values", async () => {
-  fake("process.stdout.write('{}');");
+  fake("process.stdout.write('{\"id\":7}');");
   await tuple.listSidebars();
   await tuple.listSidebars("call-id");
-  await tuple.startSidebar("person@example.com", "Title with spaces");
+  assert.equal(await tuple.startSidebar("person@example.com", "- Title with spaces", "call-id"), 7);
   await tuple.joinSidebar(7);
   await tuple.inviteToSidebar("person@example.com");
   await tuple.leaveSidebar();
@@ -499,7 +570,7 @@ test("sidebar commands use canonical CLI arguments and preserve values", async (
   assert.deepEqual(calls(), [
     ["--format", "json", "sidebar", "list"],
     ["--format", "json", "sidebar", "list", "--call", "call-id"],
-    ["--format", "json", "sidebar", "start", "person@example.com", "--title", "Title with spaces"],
+    ["--format", "json", "sidebar", "start", "person@example.com", "--title=- Title with spaces", "--call", "call-id"],
     ["--format", "json", "sidebar", "join", "7"],
     ["--format", "json", "sidebar", "invite", "person@example.com"],
     ["--format", "json", "sidebar", "leave"],
@@ -508,8 +579,43 @@ test("sidebar commands use canonical CLI arguments and preserve values", async (
   ]);
 });
 
+test("sidebar labels use titles and participants, not IDs or guests who haven't joined", () => {
+  const group = {
+    id: 4336788882876735,
+    is_main: false,
+    title: "Planning",
+    members: [
+      { id: 1, full_name: "Riley" },
+      { id: 2, full_name: "Sam" },
+    ],
+    invited: [{ id: 3, full_name: "Alex" }],
+  };
+  assert.equal(sidebarGroupLabel(group), "Planning · Riley, Sam");
+  assert.equal(sidebarGroupLabel({ ...group, title: "" }), "Sidebar · Riley, Sam");
+  assert.equal(sidebarGroupLabel({ ...group, title: " ", members: [] }), "Sidebar");
+  assert.equal(sidebarGroupLabel({ ...group, is_main: true }), "Main");
+});
+
+test("sidebar invites confirm the right person in the right sidebar, pending or already joined", async () => {
+  const sidebarList = (invited, members) =>
+    JSON.stringify({
+      call_id: "call-id",
+      groups: [{ id: 7, invited: invited.map((id) => ({ id })), members: members.map((id) => ({ id })) }],
+    });
+  fake(`const attempts = fs.readFileSync(${JSON.stringify(log)}, 'utf8').trim().split('\\n').length;
+    process.stdout.write(attempts === 1 ? ${JSON.stringify(sidebarList([11], []))} : ${JSON.stringify(sidebarList([42], []))});`);
+  await tuple.confirmSidebarInvite("call-id", 7, 42);
+  assert.equal(calls().length, 2);
+
+  fake(`process.stdout.write(${JSON.stringify(sidebarList([], [42]))});`);
+  await tuple.confirmSidebarInvite("call-id", 7, 42);
+  assert.deepEqual(calls(), [["--format", "json", "sidebar", "list", "--call", "call-id"]]);
+});
+
 test("sidebar support failures distinguish updates from unsupported calls", async () => {
-  fake(`process.stderr.write('{"error":"unknown command \\\\"sidebar\\\\" for \\\\"tuple\\\\""}'); process.exitCode = 1;`);
+  fake(
+    `process.stderr.write('{"error":"unknown command \\\\"sidebar\\\\" for \\\\"tuple\\\\""}'); process.exitCode = 1;`,
+  );
   await assert.rejects(
     tuple.listSidebars(),
     (error) => error.kind === TupleErrorKind.CapabilityUnavailable && /Update Tuple/.test(error.message),
@@ -536,7 +642,13 @@ test("Go Back to Main leaves only a real sidebar", async () => {
     JSON.stringify({
       call_id: "call-id",
       groups: [
-        { id: 0, is_main: true, title: "", members: [], invited: [] },
+        {
+          id: 0,
+          is_main: true,
+          title: "",
+          members: [{ id: 1, full_name: "You", email: "you@example.com", is_self: groupId === 0 }],
+          invited: [],
+        },
         {
           id: 7,
           is_main: false,
@@ -547,11 +659,14 @@ test("Go Back to Main leaves only a real sidebar", async () => {
       ],
       invites: [],
     });
-  fake(`if (args[3] === 'list') process.stdout.write(${JSON.stringify(sidebarState(7))}); else process.stdout.write('{}');`);
+  fake(`if (args[3] === 'list') {
+    process.stdout.write(args.includes('--call') ? ${JSON.stringify(sidebarState(0))} : ${JSON.stringify(sidebarState(7))});
+  } else process.stdout.write('{}');`);
   await command();
   assert.deepEqual(calls(), [
     ["--format", "json", "sidebar", "list"],
-    ["--format", "json", "sidebar", "leave"],
+    ["--format", "json", "sidebar", "leave", "--call", "call-id"],
+    ["--format", "json", "sidebar", "list", "--call", "call-id"],
   ]);
   assert.deepEqual(messages, ["Back in Main"]);
   const mainState = JSON.stringify({
@@ -574,7 +689,7 @@ test("Go Back to Main leaves only a real sidebar", async () => {
   assert.deepEqual(failures, []);
 });
 
-test("presence hotkey commands guard idle calls and invoke each canonical mode", async () => {
+test("Go AFK guards idle calls and waits for Tuple to report AFK on the same call", async () => {
   const messages = [];
   const failures = [];
   const commandLoad = require("./load-typescript.cjs")(binary, {
@@ -586,36 +701,46 @@ test("presence hotkey commands guard idle calls and invoke each canonical mode",
   });
 
   fake(`process.stdout.write('{"in_call":false,"call":null}');`);
-  await commandLoad("src/set-presence-afk.ts").default();
+  const command = commandLoad("src/set-presence-afk.ts").default;
+  await command();
   assert.deepEqual(messages, ["No active call"]);
   assert.deepEqual(failures, []);
   assert.deepEqual(calls(), [["--format", "json", "state"]]);
 
-  const activeState = JSON.stringify({
-    in_call: true,
-    call: {
-      call_id: "call-id",
-      muted: false,
-      transcribing: false,
-      active_room_slug: "team-room",
-      presence: "present",
-      participants: [],
-    },
-  });
-  const commands = [
-    ["src/set-presence-present.ts", "present", "You're present"],
-    ["src/set-presence-listening.ts", "listening", "Listening — mic and screen share off"],
-    ["src/set-presence-focused.ts", "focused", "Focused — mic, webcam, and screen share off"],
-    ["src/set-presence-afk.ts", "afk", "AFK — mic, webcam, and screen share off"],
-  ];
-  for (const [file, presence, hud] of commands) {
-    fake(`process.stdout.write(args.includes('state') ? ${JSON.stringify(activeState)} : '{}');`);
-    await commandLoad(file).default();
-    assert.deepEqual(calls(), [
-      ["--format", "json", "state"],
-      ["--format", "json", "call", "presence", presence],
-    ]);
-    assert.equal(messages.at(-1), hud);
-  }
+  const activeState = (presence, call_id = "call-id") =>
+    JSON.stringify({
+      in_call: true,
+      call: {
+        call_id,
+        muted: false,
+        transcribing: false,
+        active_room_slug: "team-room",
+        presence,
+        participants: [],
+      },
+    });
+  fake(`const attempts = fs.readFileSync(${JSON.stringify(log)}, 'utf8').trim().split('\\n').length;
+    process.stdout.write(args.includes('state')
+      ? (attempts < 4 ? ${JSON.stringify(activeState("focused"))} : ${JSON.stringify(activeState("afk"))})
+      : '{}');`);
+  await command();
+  assert.deepEqual(calls(), [
+    ["--format", "json", "state"],
+    ["--format", "json", "call", "presence", "afk", "--call", "call-id"],
+    ["--format", "json", "state"],
+    ["--format", "json", "state"],
+  ]);
+  assert.deepEqual(messages, ["No active call", "You’re away"]);
   assert.deepEqual(failures, []);
+
+  fake(`process.stdout.write(args.includes('state') ? ${JSON.stringify(activeState("focused"))} : '{}');`);
+  await command();
+  assert.match(failures.at(-1).message, /didn’t confirm/);
+
+  fake(`const attempts = fs.readFileSync(${JSON.stringify(log)}, 'utf8').trim().split('\\n').length;
+    process.stdout.write(attempts === 1 ? ${JSON.stringify(activeState("focused"))}
+      : args.includes('state') ? ${JSON.stringify(activeState("afk", "different-call"))} : '{}');`);
+  await command();
+  assert.match(failures.at(-1).message, /active call changed/);
+  assert.deepEqual(messages, ["No active call", "You’re away"]);
 });

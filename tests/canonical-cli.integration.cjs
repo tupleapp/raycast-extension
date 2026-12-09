@@ -19,6 +19,7 @@ const presenceRequests = [];
 const sidebarRequests = [];
 let voiceEnabled = true;
 let disableDuringRead = false;
+let observedPresence = "present";
 const note = {
   id: "note-id", direction: "received", person: { id: 7, full_name: "Riley Chen", email: "riley@example.com" },
   sent_at: "2026-11-09T10:00:00Z", duration_ms: 32_000, heard: false, state: "ready", transcript: null,
@@ -52,7 +53,7 @@ const server = http.createServer((req, res) => {
               group_id: 7,
             },
           ],
-          presence: "present",
+          presence: observedPresence,
           group_id: 0,
           groups: {
             "0": { id: 0, is_main: true, title: "" },
@@ -61,22 +62,24 @@ const server = http.createServer((req, res) => {
         },
       }),
     );
-  if (req.method === "PUT" && url.pathname === "/call/current/presence") {
+  if (req.method === "PUT" && url.pathname === "/call/call-id/presence") {
     let body = "";
     req.on("data", (chunk) => (body += chunk));
     req.on("end", () => {
-      presenceRequests.push({ method: req.method, path: url.pathname, body: JSON.parse(body) });
+      const change = JSON.parse(body);
+      presenceRequests.push({ method: req.method, path: url.pathname, body: change });
+      observedPresence = change.presence;
       res.statusCode = 204;
       res.end();
     });
     return;
   }
-  if ((req.method === "POST" || req.method === "PATCH") && url.pathname.startsWith("/call/current/groups")) {
+  if ((req.method === "POST" || req.method === "PATCH") && url.pathname.startsWith("/call/call-id/groups")) {
     let body = "";
     req.on("data", (chunk) => (body += chunk));
     req.on("end", () => {
       sidebarRequests.push({ method: req.method, path: url.pathname, body: body ? JSON.parse(body) : null });
-      if (req.method === "POST" && url.pathname === "/call/current/groups") {
+      if (req.method === "POST" && url.pathname === "/call/call-id/groups") {
         return res.end(JSON.stringify({ id: 8 }));
       }
       res.statusCode = 204;
@@ -175,41 +178,43 @@ test("actual CLI stops the webcam on the named call and reports an ended call", 
 });
 
 test("actual CLI sends canonical presence updates", async () => {
-  await tuple.setCallPresence("focused");
-  assert.deepEqual(presenceRequests, [{ method: "PUT", path: "/call/current/presence", body: { presence: "focused" } }]);
+  await tuple.setAndConfirmCallPresence("call-id", "focused");
+  assert.deepEqual(presenceRequests, [{ method: "PUT", path: "/call/call-id/presence", body: { presence: "focused" } }]);
 });
 
 
 test("actual CLI manages sidebars through canonical routes", async () => {
-  const list = await tuple.listSidebars();
+  const callId = "call-id";
+  const route = `/call/${callId}/groups`;
+  const list = await tuple.listSidebars(callId);
   assert.equal(list.call_id, "call-id");
   assert.equal(list.groups[0].is_main, true);
   assert.equal(list.groups[0].members[0].is_self, true);
   assert.equal(list.groups[1].title, "Release");
 
   const before = sidebarRequests.length;
-  await tuple.startSidebar("riley@example.com", "Release");
-  await tuple.joinSidebar(7);
-  await tuple.inviteToSidebar("riley@example.com");
-  await tuple.leaveSidebar();
-  await tuple.setSidebarTitle("");
-  await tuple.setSidebarTitle("- Release");
+  assert.equal(await tuple.startSidebar("riley@example.com", "- Release", callId), 8);
+  await tuple.joinSidebar(7, callId);
+  await tuple.inviteToSidebar("riley@example.com", callId);
+  await tuple.leaveSidebar(callId);
+  await tuple.setSidebarTitle("", callId);
+  await tuple.setSidebarTitle("- Release", callId);
   assert.deepEqual(sidebarRequests.slice(before), [
     {
       method: "POST",
-      path: "/call/current/groups",
+      path: route,
       body: { user_id: 7, session_id: "session-id" },
     },
-    { method: "PATCH", path: "/call/current/groups/8", body: { title: "Release" } },
-    { method: "POST", path: "/call/current/groups/7/join", body: null },
+    { method: "PATCH", path: `${route}/8`, body: { title: "- Release" } },
+    { method: "POST", path: `${route}/7/join`, body: null },
     {
       method: "POST",
-      path: "/call/current/groups/current/invites",
+      path: `${route}/current/invites`,
       body: { user_id: 7, session_id: "session-id" },
     },
-    { method: "POST", path: "/call/current/groups/main/join", body: null },
-    { method: "PATCH", path: "/call/current/groups/current", body: { title: "" } },
-    { method: "PATCH", path: "/call/current/groups/current", body: { title: "- Release" } },
+    { method: "POST", path: `${route}/main/join`, body: null },
+    { method: "PATCH", path: `${route}/current`, body: { title: "" } },
+    { method: "PATCH", path: `${route}/current`, body: { title: "- Release" } },
   ]);
 });
 

@@ -2,18 +2,15 @@ import { Clipboard, Color, Icon, Image, LaunchType, launchCommand, MenuBarExtra,
 import { showFailureToast, usePromise } from "@raycast/utils";
 import { captureContext } from "./lib/ai";
 import { useTupleJson } from "./lib/hooks";
-import { presenceOptions, presenceOption } from "./lib/presence";
+import { presenceOption } from "./lib/presence";
 import { presenceIcon } from "./lib/presence-icon";
 import {
   addToCall,
   getActiveCall,
   classifyError,
   hangUpCall,
-  joinSidebar,
-  leaveSidebar,
   listSidebars,
   muteCall,
-  setCallPresence,
   startCapture,
   stopCapture,
   stopWebcam,
@@ -21,13 +18,10 @@ import {
 } from "./lib/tuple";
 import {
   callPeople,
-  CallPresence,
   CallViewParticipant,
   Contact,
   currentSidebarGroup,
-  sidebarGroupName,
-  sidebarPersonName,
-  SidebarList,
+  sidebarGroupLabel,
   TupleErrorKind,
 } from "./lib/types";
 
@@ -65,6 +59,11 @@ export default function ActiveCallMenuBar() {
 
   const others = callPeople(activeCall.participants);
   const onlineContacts = contacts.data ?? [];
+  const presence = presenceOption(activeCall.presence);
+  const location =
+    !sidebars.error && sidebars.data?.call_id === activeCall.call_id
+      ? currentSidebarGroup(sidebars.data.groups)
+      : undefined;
 
   return (
     <MenuBarExtra
@@ -109,14 +108,29 @@ export default function ActiveCallMenuBar() {
             }, call.revalidate)
           }
         />
-        <PresenceSubmenu current={activeCall.presence} onChange={call.revalidate} />
-        <SidebarSubmenu
-          list={sidebars.error ? undefined : sidebars.data}
-          onChange={() => {
-            sidebars.revalidate();
-            call.revalidate();
-          }}
-        />
+        {presence && (
+          <MenuBarExtra.Item
+            title={`Presence: ${presence.title}`}
+            subtitle="Change Presence…"
+            icon={presenceIcon(presence.value)}
+            onAction={() => launchCommand({ name: "change-presence", type: LaunchType.UserInitiated })}
+          />
+        )}
+        {location && (
+          <MenuBarExtra.Item
+            title={`Location: ${sidebarGroupLabel(location)}`}
+            subtitle="Manage Sidebars…"
+            icon={location.is_main ? Icon.House : Icon.TwoPeople}
+            onAction={() => launchCommand({ name: "manage-sidebars", type: LaunchType.UserInitiated })}
+          />
+        )}
+        {presence && !location && !sidebars.isLoading && (
+          <MenuBarExtra.Item
+            title="Location Unavailable"
+            icon={Icon.Warning}
+            onAction={() => launchCommand({ name: "manage-sidebars", type: LaunchType.UserInitiated })}
+          />
+        )}
         <AddPersonSubmenu contacts={onlineContacts} onChange={call.revalidate} />
         <MenuBarExtra.Item
           title="Copy AI Context"
@@ -130,79 +144,6 @@ export default function ActiveCallMenuBar() {
         />
       </MenuBarExtra.Section>
     </MenuBarExtra>
-  );
-}
-
-/** Presence controls appear only when Tuple's state says this team room call supports them. */
-function PresenceSubmenu({ current, onChange }: { current: CallPresence | undefined; onChange: () => void }) {
-  const currentOption = presenceOption(current);
-  if (!currentOption) return null;
-
-  return (
-    <MenuBarExtra.Submenu title={`Presence: ${currentOption.title}`} icon={presenceIcon(currentOption.value)}>
-      {presenceOptions.map((option) => {
-        const selected = option.value === currentOption.value;
-        return (
-          <MenuBarExtra.Item
-            key={option.value}
-            title={option.title}
-            subtitle={selected ? `Current — ${option.description}` : option.description}
-            icon={presenceIcon(option.value)}
-            onAction={() =>
-              runAction(async () => {
-                await setCallPresence(option.value);
-                await showHUD(option.hud);
-              }, onChange)
-            }
-          />
-        );
-      })}
-    </MenuBarExtra.Submenu>
-  );
-}
-
-/** Sidebar movement appears only on team room calls whose Tuple build exposes groups. */
-function SidebarSubmenu({ list, onChange }: { list: SidebarList | undefined; onChange: () => void }) {
-  if (!list) return null;
-  const current = currentSidebarGroup(list.groups);
-  if (!current) return null;
-
-  return (
-    <MenuBarExtra.Submenu
-      title={`Location: ${current.is_main ? "Main" : sidebarGroupName(current)}`}
-      icon={current.is_main ? Icon.House : Icon.TwoPeople}
-    >
-      {list.groups.map((group) => {
-        const selected = group.id === current.id;
-        const members = group.members.map((person) => (person.is_self ? "You" : sidebarPersonName(person)));
-        const subtitle = `${selected ? "Current — " : ""}${members.join(", ") || "No one"}`;
-        return (
-          <MenuBarExtra.Item
-            key={group.id}
-            title={sidebarGroupName(group)}
-            subtitle={subtitle}
-            icon={group.is_main ? Icon.House : Icon.TwoPeople}
-            onAction={() => {
-              if (selected) return;
-              runAction(async () => {
-                if (group.is_main) {
-                  await leaveSidebar();
-                  await showHUD("Back in Main");
-                } else {
-                  await joinSidebar(group.id);
-                  await showHUD(`Joined ${sidebarGroupName(group)}`);
-                }
-              }, onChange);
-            }}
-          />
-        );
-      })}
-      <MenuBarExtra.Item
-        title="Manage Sidebars…"
-        icon={Icon.Pencil}
-        onAction={() => launchCommand({ name: "manage-sidebars", type: LaunchType.UserInitiated })}
-      />
-    </MenuBarExtra.Submenu>
   );
 }
 

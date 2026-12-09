@@ -24,18 +24,18 @@ extension wraps the local `tuple` command-line tool.
   Idle contacts remain online and callable, with an Idle label beside their name.
   Idle machines can be called directly; a machine already in a call stays visible without an invalid call action.
 - **Active Call** — A menu-bar command showing your current call. Mute/unmute, start or stop
-  Capture, stop your webcam, change presence or move between Main and sidebars on a team room call,
-  add a person, copy an AI context prompt, or leave the call — without leaving the menu bar.
+  Capture, stop your webcam, add a person, copy an AI context prompt, or leave the call.
+  On team room calls, select the current presence or location to open **Change Presence** or **Manage Sidebars**.
 - **Change Presence** — Choose Present, Listening, Focused, or AFK on a team room call, with the
   current mode marked. Listening means kinda paying attention: you hear Main quietly with your mic and
   screen share off. Focused means heads down and AFK means elsewhere: both hear no one with your mic,
   webcam, and screen share off. Turning that media back on in Tuple makes you present again. Requires a
-  Tuple version with call presence.
-- **Set Presence: Present**, **Listening**, **Focused**, and **AFK** — Hotkey-friendly no-view
-  commands for changing modes directly from the keyboard.
+  Tuple version with call presence. If you’re in a sidebar, return to Main first.
+- **Go AFK** — Step away from Main with a keyboard shortcut or by searching for “away.”
+  Use **I’m back** in Tuple to return to your previous mode on a supporting Tuple version.
 - **Manage Sidebars** — See Main and every sidebar on a team room call, join one or go back to Main,
   start a sidebar with someone, invite people into your current sidebar, rename it, and accept sidebar
-  invites. Requires a Tuple version with call groups.
+  invites. Sidebars show their title, if set, and who’s there. Requires a Tuple version with call groups.
 - **Go Back to Main** — Hotkey-friendly no-view command that leaves your sidebar without hanging up
   the call.
 - **Send Reaction** — Search the sound and webcam reactions offered by your installed Tuple CLI,

@@ -2,10 +2,21 @@ import { Action, ActionPanel, Form, Icon, List, showToast, Toast, useNavigation 
 import { showFailureToast, usePromise } from "@raycast/utils";
 import { useState } from "react";
 import { TupleErrorEmptyView } from "./lib/empty-state";
-import { inviteToSidebar, joinSidebar, leaveSidebar, listSidebars, setSidebarTitle, startSidebar } from "./lib/tuple";
+import {
+  confirmSidebarChange,
+  confirmSidebarInvite,
+  goBackToMain,
+  inviteToSidebar,
+  joinSidebar,
+  listSidebars,
+  setSidebarTitle,
+  startSidebar,
+} from "./lib/tuple";
 import {
   currentSidebarGroup,
+  sidebarGroupLabel,
   sidebarGroupName,
+  sidebarMemberNames,
   sidebarPeople,
   sidebarPersonName,
   SidebarGroup,
@@ -36,12 +47,17 @@ export default function ManageSidebars() {
     try {
       await action();
       await showToast({ style: Toast.Style.Success, title: success });
-      await refreshAndSelectCurrent();
     } catch (error) {
       await showFailureToast(error, { title: "Sidebar Action Failed" });
     } finally {
+      await refreshAndSelectCurrent();
       setActing(false);
     }
+  }
+
+  async function joinGroup(list: SidebarList, id: number) {
+    await joinSidebar(id, list.call_id);
+    await confirmSidebarChange(list.call_id, id);
   }
 
   return (
@@ -57,7 +73,7 @@ export default function ManageSidebars() {
               key={invite.id}
               invite={invite}
               list={list}
-              onJoin={(id) => runSidebarAction(() => joinSidebar(id), "Joined sidebar")}
+              onJoin={(id) => runSidebarAction(() => joinGroup(list, id), "Joined sidebar")}
             />
           ))}
         </List.Section>
@@ -67,13 +83,19 @@ export default function ManageSidebars() {
           {list.groups.map((group) => (
             <SidebarGroupItem
               key={group.id}
+              callId={list.call_id}
               group={group}
               current={current?.id === group.id}
               currentGroup={current}
               people={people}
               revalidate={sidebars.revalidate}
               refreshAndSelectCurrent={refreshAndSelectCurrent}
-              run={runSidebarAction}
+              onJoin={() => runSidebarAction(() => joinGroup(list, group.id), `Joined ${sidebarGroupName(group)}`)}
+              onLeave={() =>
+                runSidebarAction(async () => {
+                  await goBackToMain(list);
+                }, "Back in Main")
+              }
             />
           ))}
         </List.Section>
@@ -120,7 +142,7 @@ function InviteItem({
   return (
     <List.Item
       title={`${senderName} invited you`}
-      subtitle={target ? sidebarGroupName(target) : "Join their sidebar from the list below"}
+      subtitle={target ? sidebarGroupLabel(target) : "Join their sidebar from the list below"}
       icon={Icon.Envelope}
       keywords={["invite", senderName, ...(target ? [sidebarGroupName(target)] : [])]}
       actions={
@@ -135,25 +157,32 @@ function InviteItem({
 }
 
 function SidebarGroupItem({
+  callId,
   group,
   current,
   currentGroup,
   people,
   revalidate,
   refreshAndSelectCurrent,
-  run,
+  onJoin,
+  onLeave,
 }: {
+  callId: string;
   group: SidebarGroup;
   current: boolean;
   currentGroup: SidebarGroup | undefined;
   people: SidebarPerson[];
   revalidate: () => void;
   refreshAndSelectCurrent: () => Promise<void>;
-  run: (action: () => Promise<void>, success: string) => void;
+  onJoin: () => void;
+  onLeave: () => void;
 }) {
-  const members = group.members.map((person) => (person.is_self ? "You" : sidebarPersonName(person)));
+  const members = sidebarMemberNames(group);
   const invited = group.invited.map(sidebarPersonName);
-  const subtitle = [members.join(", ") || "No one", invited.length ? `Invited: ${invited.join(", ")}` : ""]
+  const subtitle = [
+    group.is_main ? members.join(", ") || "No one" : "",
+    invited.length ? `Invited: ${invited.join(", ")}` : "",
+  ]
     .filter(Boolean)
     .join(" · ");
   const inviteCandidates = currentGroup
@@ -167,8 +196,8 @@ function SidebarGroupItem({
   return (
     <List.Item
       id={`group-${group.id}`}
-      title={sidebarGroupName(group)}
-      subtitle={subtitle}
+      title={sidebarGroupLabel(group)}
+      subtitle={subtitle || undefined}
       icon={group.is_main ? Icon.House : Icon.TwoPeople}
       keywords={[sidebarGroupName(group), "sidebar", group.is_main ? "main" : "group", ...members, ...invited]}
       accessories={current ? [{ text: "Current", icon: Icon.CheckCircle }] : []}
@@ -180,40 +209,43 @@ function SidebarGroupItem({
                 <Action.Push
                   title="Start Sidebar"
                   icon={Icon.Plus}
-                  target={<StartSidebarForm people={people} onComplete={refreshAndSelectCurrent} />}
+                  target={<StartSidebarForm callId={callId} people={people} onComplete={refreshAndSelectCurrent} />}
                 />
               ) : null
             ) : (
-              <Action title="Go Back to Main" icon={Icon.House} onAction={() => run(leaveSidebar, "Back in Main")} />
+              <Action title="Go Back to Main" icon={Icon.House} onAction={onLeave} />
             )
           ) : group.is_main ? (
-            <Action title="Go Back to Main" icon={Icon.House} onAction={() => run(leaveSidebar, "Back in Main")} />
+            <Action title="Go Back to Main" icon={Icon.House} onAction={onLeave} />
           ) : (
-            <Action
-              title="Join Sidebar"
-              icon={Icon.ArrowRight}
-              onAction={() => run(() => joinSidebar(group.id), `Joined ${sidebarGroupName(group)}`)}
-            />
+            <Action title="Join Sidebar" icon={Icon.ArrowRight} onAction={onJoin} />
           )}
           {people.length > 0 && !(current && group.is_main) ? (
             <Action.Push
               title="Start Sidebar…"
               icon={Icon.Plus}
-              target={<StartSidebarForm people={people} onComplete={refreshAndSelectCurrent} />}
+              target={<StartSidebarForm callId={callId} people={people} onComplete={refreshAndSelectCurrent} />}
             />
           ) : null}
           {current && !group.is_main && inviteCandidates.length > 0 ? (
             <Action.Push
               title="Invite to Sidebar…"
               icon={Icon.AddPerson}
-              target={<InviteSidebarForm people={inviteCandidates} onComplete={refreshAndSelectCurrent} />}
+              target={
+                <InviteSidebarForm
+                  callId={callId}
+                  groupId={group.id}
+                  people={inviteCandidates}
+                  onComplete={refreshAndSelectCurrent}
+                />
+              }
             />
           ) : null}
           {current && !group.is_main ? (
             <Action.Push
               title="Rename Sidebar…"
               icon={Icon.Pencil}
-              target={<RenameSidebarForm group={group} onComplete={refreshAndSelectCurrent} />}
+              target={<RenameSidebarForm callId={callId} group={group} onComplete={refreshAndSelectCurrent} />}
             />
           ) : null}
           <Action title="Refresh Sidebars" icon={Icon.ArrowClockwise} onAction={revalidate} />
@@ -223,7 +255,15 @@ function SidebarGroupItem({
   );
 }
 
-function StartSidebarForm({ people, onComplete }: { people: SidebarPerson[]; onComplete: () => void }) {
+function StartSidebarForm({
+  callId,
+  people,
+  onComplete,
+}: {
+  callId: string;
+  people: SidebarPerson[];
+  onComplete: () => void;
+}) {
   const { pop } = useNavigation();
   const [submitting, setSubmitting] = useState(false);
 
@@ -246,15 +286,17 @@ function StartSidebarForm({ people, onComplete }: { people: SidebarPerson[]; onC
               setSubmitting(true);
               try {
                 const title = values.title.trim();
-                await startSidebar(person.email, title || undefined);
+                const groupId = await startSidebar(person.email, title || undefined, callId);
+                await confirmSidebarChange(callId, groupId, title || undefined);
                 await showToast({
                   style: Toast.Style.Success,
-                  title: `${sidebarPersonName(person)} invited to your sidebar`,
+                  title: "Sidebar started",
                 });
                 pop();
                 onComplete();
               } catch (error) {
                 await showFailureToast(error, { title: "Could Not Start Sidebar" });
+                onComplete();
               } finally {
                 setSubmitting(false);
               }
@@ -278,7 +320,17 @@ function StartSidebarForm({ people, onComplete }: { people: SidebarPerson[]; onC
   );
 }
 
-function InviteSidebarForm({ people, onComplete }: { people: SidebarPerson[]; onComplete: () => void }) {
+function InviteSidebarForm({
+  callId,
+  groupId,
+  people,
+  onComplete,
+}: {
+  callId: string;
+  groupId: number;
+  people: SidebarPerson[];
+  onComplete: () => void;
+}) {
   const { pop } = useNavigation();
   const [submitting, setSubmitting] = useState(false);
 
@@ -296,7 +348,11 @@ function InviteSidebarForm({ people, onComplete }: { people: SidebarPerson[]; on
               if (!person) return;
               setSubmitting(true);
               try {
-                await inviteToSidebar(person.email);
+                if (currentSidebarGroup((await listSidebars(callId)).groups)?.id !== groupId) {
+                  throw new Error("You are no longer in that sidebar. Refresh and try again.");
+                }
+                await inviteToSidebar(person.email, callId);
+                await confirmSidebarInvite(callId, groupId, person.id);
                 await showToast({
                   style: Toast.Style.Success,
                   title: `${sidebarPersonName(person)} invited to your sidebar`,
@@ -305,6 +361,7 @@ function InviteSidebarForm({ people, onComplete }: { people: SidebarPerson[]; on
                 onComplete();
               } catch (error) {
                 await showFailureToast(error, { title: "Could Not Invite to Sidebar" });
+                onComplete();
               } finally {
                 setSubmitting(false);
               }
@@ -327,7 +384,15 @@ function InviteSidebarForm({ people, onComplete }: { people: SidebarPerson[]; on
   );
 }
 
-function RenameSidebarForm({ group, onComplete }: { group: SidebarGroup; onComplete: () => void }) {
+function RenameSidebarForm({
+  callId,
+  group,
+  onComplete,
+}: {
+  callId: string;
+  group: SidebarGroup;
+  onComplete: () => void;
+}) {
   const { pop } = useNavigation();
   const [submitting, setSubmitting] = useState(false);
 
@@ -348,7 +413,11 @@ function RenameSidebarForm({ group, onComplete }: { group: SidebarGroup; onCompl
               }
               setSubmitting(true);
               try {
-                await setSidebarTitle(title);
+                if (currentSidebarGroup((await listSidebars(callId)).groups)?.id !== group.id) {
+                  throw new Error("You are no longer in that sidebar. Refresh and try again.");
+                }
+                await setSidebarTitle(title, callId);
+                await confirmSidebarChange(callId, group.id, title);
                 await showToast({
                   style: Toast.Style.Success,
                   title: title ? `Sidebar titled “${title}”` : "Sidebar title cleared",
@@ -357,6 +426,7 @@ function RenameSidebarForm({ group, onComplete }: { group: SidebarGroup; onCompl
                 onComplete();
               } catch (error) {
                 await showFailureToast(error, { title: "Could Not Rename Sidebar" });
+                onComplete();
               } finally {
                 setSubmitting(false);
               }

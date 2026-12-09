@@ -4,31 +4,53 @@ import { useState } from "react";
 import { TupleErrorEmptyView } from "./lib/empty-state";
 import { presenceOption, presenceOptions, type PresenceOption } from "./lib/presence";
 import { presenceIcon } from "./lib/presence-icon";
-import { getActiveCall, setCallPresence } from "./lib/tuple";
+import { getActiveCall, goBackToMain, listSidebars, setAndConfirmCallPresence } from "./lib/tuple";
+import { currentSidebarGroup, sidebarGroupLabel } from "./lib/types";
 
 export default function ChangePresence() {
   const call = usePromise(getActiveCall, [], { onError: () => {} });
   const [setting, setSetting] = useState(false);
   const activeCall = call.error ? undefined : call.data;
   const currentOption = presenceOption(activeCall?.presence);
+  const sidebars = usePromise((callId: string) => listSidebars(callId), [activeCall?.call_id ?? ""], {
+    execute: Boolean(currentOption),
+    onError: () => {},
+  });
+  const list = !sidebars.error && sidebars.data?.call_id === activeCall?.call_id ? sidebars.data : undefined;
+  const currentGroup = list && currentSidebarGroup(list.groups);
 
   async function setPresence(option: PresenceOption) {
-    if (setting) return;
+    if (setting || !activeCall || !currentGroup?.is_main) return;
     setSetting(true);
     try {
-      await setCallPresence(option.value);
+      await setAndConfirmCallPresence(activeCall.call_id, option.value);
       await showHUD(option.hud);
-      call.revalidate();
     } catch (error) {
       await showFailureToast(error, { title: `Could Not Set Presence to ${option.title}` });
     } finally {
+      call.revalidate();
+      sidebars.revalidate();
+      setSetting(false);
+    }
+  }
+
+  async function returnToMain() {
+    if (setting || !list) return;
+    setSetting(true);
+    try {
+      await goBackToMain(list);
+    } catch (error) {
+      await showFailureToast(error, { title: "Could Not Go Back to Main" });
+    } finally {
+      call.revalidate();
+      sidebars.revalidate();
       setSetting(false);
     }
   }
 
   return (
-    <List isLoading={call.isLoading || setting} searchBarPlaceholder="Choose your Tuple presence">
-      {activeCall && currentOption && (
+    <List isLoading={call.isLoading || sidebars.isLoading || setting} searchBarPlaceholder="Choose your Tuple presence">
+      {currentOption && currentGroup?.is_main && (
         <List.Section title="Team Room Presence">
           {presenceOptions.map((option) => {
             const current = option.value === currentOption.value;
@@ -47,7 +69,14 @@ export default function ChangePresence() {
                       icon={presenceIcon(option.value)}
                       onAction={() => setPresence(option)}
                     />
-                    <Action title="Refresh Presence" icon={Icon.ArrowClockwise} onAction={call.revalidate} />
+                    <Action
+                      title="Refresh Presence"
+                      icon={Icon.ArrowClockwise}
+                      onAction={() => {
+                        call.revalidate();
+                        sidebars.revalidate();
+                      }}
+                    />
                   </ActionPanel>
                 }
               />
@@ -55,6 +84,33 @@ export default function ChangePresence() {
           })}
         </List.Section>
       )}
+      {currentOption && currentGroup && !currentGroup.is_main && (
+        <List.Item
+          title="Go Back to Main"
+          subtitle={`Everyone in ${sidebarGroupLabel(currentGroup)} is present`}
+          icon={Icon.House}
+          actions={
+            <ActionPanel>
+              <Action title="Go Back to Main" icon={Icon.House} onAction={returnToMain} />
+            </ActionPanel>
+          }
+        />
+      )}
+      {currentOption && sidebars.error ? (
+        <TupleErrorEmptyView error={sidebars.error} onRetry={sidebars.revalidate} />
+      ) : null}
+      {currentOption && list && !currentGroup && !sidebars.isLoading ? (
+        <List.EmptyView
+          icon={Icon.Warning}
+          title="Location Unavailable"
+          description="Tuple didn’t report where you are. Refresh before changing presence."
+          actions={
+            <ActionPanel>
+              <Action title="Refresh Location" icon={Icon.ArrowClockwise} onAction={sidebars.revalidate} />
+            </ActionPanel>
+          }
+        />
+      ) : null}
       {activeCall && !currentOption && !call.isLoading ? (
         <List.EmptyView
           icon={Icon.Moon}
