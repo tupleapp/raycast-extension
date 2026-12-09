@@ -14,6 +14,7 @@ import {
 } from "./lib/tuple";
 import {
   currentSidebarGroup,
+  sidebarDisambiguators,
   sidebarGroupLabel,
   sidebarGroupName,
   sidebarMemberNames,
@@ -33,6 +34,7 @@ export default function ManageSidebars() {
   const list = sidebars.error ? undefined : sidebars.data;
   const current = list ? currentSidebarGroup(list.groups) : undefined;
   const people = list ? sidebarPeople(list.groups) : [];
+  const disambiguators = list ? sidebarDisambiguators(list.groups) : undefined;
 
   async function refreshAndSelectCurrent() {
     const updated = await sidebars.revalidate();
@@ -88,6 +90,7 @@ export default function ManageSidebars() {
               current={current?.id === group.id}
               currentGroup={current}
               people={people}
+              disambiguator={disambiguators?.get(group.id)}
               revalidate={sidebars.revalidate}
               refreshAndSelectCurrent={refreshAndSelectCurrent}
               onJoin={() => runSidebarAction(() => joinGroup(list, group.id), `Joined ${sidebarGroupName(group)}`)}
@@ -162,6 +165,7 @@ function SidebarGroupItem({
   current,
   currentGroup,
   people,
+  disambiguator,
   revalidate,
   refreshAndSelectCurrent,
   onJoin,
@@ -172,6 +176,7 @@ function SidebarGroupItem({
   current: boolean;
   currentGroup: SidebarGroup | undefined;
   people: SidebarPerson[];
+  disambiguator?: string;
   revalidate: () => void;
   refreshAndSelectCurrent: () => Promise<void>;
   onJoin: () => void;
@@ -181,6 +186,7 @@ function SidebarGroupItem({
   const invited = group.invited.map(sidebarPersonName);
   const subtitle = [
     group.is_main ? members.join(", ") || "No one" : "",
+    disambiguator,
     invited.length ? `Invited: ${invited.join(", ")}` : "",
   ]
     .filter(Boolean)

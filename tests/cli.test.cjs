@@ -12,8 +12,15 @@ const load = require("./load-typescript.cjs")(binary);
 const tuple = load("src/lib/tuple.ts");
 const voiceNotes = load("src/lib/voice-notes.ts");
 const { escapeMarkdownText } = load("src/lib/capture.ts");
-const { TupleErrorKind, contactCallAction, machineCallAction, primaryPersonalRoom, callPeople, sidebarGroupLabel } =
-  load("src/lib/types.ts");
+const {
+  TupleErrorKind,
+  contactCallAction,
+  machineCallAction,
+  primaryPersonalRoom,
+  callPeople,
+  sidebarGroupLabel,
+  sidebarDisambiguators,
+} = load("src/lib/types.ts");
 function fake(body) {
   fs.writeFileSync(log, "");
   fs.writeFileSync(
@@ -594,6 +601,28 @@ test("sidebar labels use titles and participants, not IDs or guests who haven't 
   assert.equal(sidebarGroupLabel({ ...group, title: "" }), "Sidebar · Riley, Sam");
   assert.equal(sidebarGroupLabel({ ...group, title: " ", members: [] }), "Sidebar");
   assert.equal(sidebarGroupLabel({ ...group, is_main: true }), "Main");
+});
+
+test("sidebars with identical labels show participant emails and number otherwise identical matches", () => {
+  const group = (id, email, title = "") => ({
+    id,
+    is_main: false,
+    title,
+    members: [{ full_name: "Riley", email }],
+    invited: [],
+  });
+  const groups = [
+    group(75, "riley@example.com"),
+    group(24, "another-riley@example.com"),
+    group(16, "riley@example.com"),
+    group(42, "riley@example.com", "Planning"),
+  ];
+  const captions = sidebarDisambiguators(groups);
+  assert.equal(captions.get(16), "riley@example.com · Match 1 of 2");
+  assert.equal(captions.get(75), "riley@example.com · Match 2 of 2");
+  assert.equal(captions.get(24), "another-riley@example.com");
+  assert.equal(captions.has(42), false);
+  assert.deepEqual(sidebarDisambiguators([...groups].reverse()), captions);
 });
 
 test("sidebar invites confirm the right person in the right sidebar, pending or already joined", async () => {

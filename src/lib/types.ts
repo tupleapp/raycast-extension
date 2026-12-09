@@ -316,6 +316,45 @@ export function sidebarGroupLabel(group: SidebarGroup): string {
   return [sidebarGroupName(group), sidebarMemberNames(group).join(", ")].filter(Boolean).join(" · ");
 }
 
+export function sidebarDisambiguators(groups: SidebarGroup[]): Map<number, string> {
+  const byLabel = new Map<string, SidebarGroup[]>();
+  for (const group of groups) {
+    if (group.is_main) continue;
+    const label = sidebarGroupLabel(group);
+    const matches = byLabel.get(label) ?? [];
+    matches.push(group);
+    byLabel.set(label, matches);
+  }
+
+  const result = new Map<number, string>();
+  for (const matches of byLabel.values()) {
+    if (matches.length < 2) continue;
+    const byEmail = new Map<string, SidebarGroup[]>();
+    for (const group of matches) {
+      const emails = [
+        ...new Set(group.members.filter((person) => !person.is_self && person.email).map((person) => person.email)),
+      ]
+        .sort()
+        .join(", ");
+      const samePeople = byEmail.get(emails) ?? [];
+      samePeople.push(group);
+      byEmail.set(emails, samePeople);
+    }
+    for (const [emails, samePeople] of byEmail) {
+      samePeople
+        .sort((a, b) => a.id - b.id)
+        .forEach((group, index) => {
+          if (samePeople.length > 1) {
+            result.set(group.id, [emails, `Match ${index + 1} of ${samePeople.length}`].filter(Boolean).join(" · "));
+          } else if (emails) {
+            result.set(group.id, emails);
+          }
+        });
+    }
+  }
+  return result;
+}
+
 export function sidebarPersonName(person: SidebarPerson): string {
   return person.full_name || person.email || "Participant";
 }
