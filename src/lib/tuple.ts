@@ -281,8 +281,16 @@ export async function startSidebar(person: string, title?: string, callId?: stri
   }
 }
 
-export function joinSidebar(sidebarId: number | string, callId?: string): Promise<void> {
-  return runSidebarAction(["sidebar", "join", String(sidebarId), ...callSelector(callId)]);
+export async function joinSidebar(sidebarId: number | string, callId?: string): Promise<void> {
+  try {
+    await runSidebarAction(["sidebar", "join", String(sidebarId), ...callSelector(callId)]);
+  } catch (error) {
+    const failure = classifyError(error);
+    if (failure.message.startsWith("no sidebar has the id ") || failure.message === "that sidebar has ended") {
+      throw new TupleError(TupleErrorKind.NotJoinable, "That sidebar has ended.", failure.detail);
+    }
+    throw error;
+  }
 }
 
 export function inviteToSidebar(person: string, callId?: string): Promise<void> {

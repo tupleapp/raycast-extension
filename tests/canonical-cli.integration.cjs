@@ -20,6 +20,7 @@ const sidebarRequests = [];
 let voiceEnabled = true;
 let disableDuringRead = false;
 let observedPresence = "present";
+let sidebarEndsDuringJoin = false;
 const note = {
   id: "note-id", direction: "received", person: { id: 7, full_name: "Riley Chen", email: "riley@example.com" },
   sent_at: "2026-11-09T10:00:00Z", duration_ms: 32_000, heard: false, state: "ready", transcript: null,
@@ -81,6 +82,10 @@ const server = http.createServer((req, res) => {
       sidebarRequests.push({ method: req.method, path: url.pathname, body: body ? JSON.parse(body) : null });
       if (req.method === "POST" && url.pathname === "/call/call-id/groups") {
         return res.end(JSON.stringify({ id: 8 }));
+      }
+      if (sidebarEndsDuringJoin && url.pathname === "/call/call-id/groups/7/join") {
+        res.statusCode = 404;
+        return res.end(JSON.stringify({ kind: "invalid_group", error: "Invalid group" }));
       }
       res.statusCode = 204;
       res.end();
@@ -216,6 +221,21 @@ test("actual CLI manages sidebars through canonical routes", async () => {
     { method: "PATCH", path: `${route}/current`, body: { title: "" } },
     { method: "PATCH", path: `${route}/current`, body: { title: "- Release" } },
   ]);
+});
+
+test("joining a sidebar that ended reports recovery without exposing its ID", async () => {
+  const message = { message: "That sidebar has ended." };
+  const before = sidebarRequests.length;
+  await assert.rejects(tuple.joinSidebar(12345, "call-id"), message);
+  assert.equal(sidebarRequests.length, before);
+
+  sidebarEndsDuringJoin = true;
+  try {
+    await assert.rejects(tuple.joinSidebar(7, "call-id"), message);
+    assert.equal(sidebarRequests.at(-1).path, "/call/call-id/groups/7/join");
+  } finally {
+    sidebarEndsDuringJoin = false;
+  }
 });
 
 test("actual CLI supplies operating guides rather than bootstrap pointers alone", async () => {
