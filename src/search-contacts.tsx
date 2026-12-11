@@ -35,10 +35,10 @@ export default function SearchContacts(props: LaunchProps<{ launchContext?: Laun
 
   const pendingCall = useRef(props.launchContext?.callEmail);
   useEffect(() => {
-    const contact = contactsQuery.data?.find((candidate) => candidate.email === pendingCall.current);
-    if (!contact) return;
+    if (!contactsQuery.data || !pendingCall.current) return;
+    const contact = contactsQuery.data.find((candidate) => candidate.email === pendingCall.current);
     pendingCall.current = undefined;
-    if (contactCallAction(contact) === "start") {
+    if (contact && contactCallAction(contact) === "start") {
       startCallWithFeedback(contact.email, contact.short_name).then(revalidate);
     }
   }, [contactsQuery.data]);
