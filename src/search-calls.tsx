@@ -22,6 +22,7 @@ import {
   copyTranscript,
   durationLabel,
   exportWithFeedback,
+  launchCallId,
   participantNames,
   toValidDate,
 } from "./lib/calls";
@@ -46,7 +47,7 @@ interface LaunchContext {
 }
 
 export default function SearchCalls(props: LaunchProps<{ launchContext?: LaunchContext }>) {
-  const callId = props.launchContext?.callId?.trim();
+  const callId = launchCallId(props.launchContext);
   return callId ? <CaptureDetail callId={callId} /> : <CallBrowser />;
 }
 

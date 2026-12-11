@@ -67,7 +67,7 @@ while shown, and in the background while Raycast is hidden.
   start or stop Capture, stop your webcam, copy AI context, or leave. When you're not on a call,
   join your personal room or open Search Contacts.
 - **Recent Calls** — Your latest recorded calls. Click one to open its Capture, or copy its
-  transcript or AI context, export it, or generate a title and summary for an untitled call.
+  transcript or AI context, export it, or generate a title and summary for a call that has neither.
 - **Pair Now** — Your favorite contacts as avatar rings colored by presence, with whoever you can
   call first. Click one to start a call, or join the call they're on when it has room.
 - **Who's Pairing** — Ongoing calls across your team, with room names and how full each is. Join

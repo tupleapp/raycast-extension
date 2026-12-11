@@ -389,6 +389,15 @@ test("idle state is empty, active state uses canonical metadata, races fail", as
   await assert.rejects(tuple.getActiveCall(), /active call changed/);
 });
 
+test("deeplink call IDs never reach the CLI as flags", () => {
+  const { launchCallId } = load("src/lib/calls.ts");
+  assert.equal(launchCallId({ callId: " call-id " }), "call-id");
+  assert.equal(launchCallId({ callId: "--help" }), undefined);
+  assert.equal(launchCallId({ callId: "-v" }), undefined);
+  assert.equal(launchCallId({ callId: 42 }), undefined);
+  assert.equal(launchCallId(undefined), undefined);
+});
+
 test("guarded contacts use core joinability without capacity arithmetic", () => {
   assert.equal(contactCallAction({ status: "offline" }), "none");
   assert.equal(contactCallAction({ status: "online" }), "start");

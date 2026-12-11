@@ -61,7 +61,9 @@ function CallRow({
       id={call.id}
       title={people}
       icon={{ value: avatar(firstPerson?.email), tooltip: everyone.join(", ") }}
-      accessories={[{ text: status, tooltip: `${everyone.length} of ${call.capacity}` }]}
+      accessories={[
+        { text: status, tooltip: `${call.participants.length + call.unknown_participants} of ${call.capacity}` },
+      ]}
       actions={
         canJoin ? (
           <ActionPanel>

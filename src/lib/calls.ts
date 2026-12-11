@@ -68,6 +68,15 @@ export async function exportWithFeedback(callId: string) {
   }
 }
 
+/**
+ * A call ID from a launch context, which any deeplink can set. The CLI takes it as a positional
+ * argument, so a value starting with "-" would be read as a flag; treat it as absent instead.
+ */
+export function launchCallId(context: { callId?: unknown } | undefined): string | undefined {
+  const callId = typeof context?.callId === "string" ? context.callId.trim() : "";
+  return callId && !callId.startsWith("-") ? callId : undefined;
+}
+
 /** Parse a CLI timestamp, returning undefined for missing or unparseable values. */
 export function toValidDate(value: string | null | undefined): Date | undefined {
   if (!value) {

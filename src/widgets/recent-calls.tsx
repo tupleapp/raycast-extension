@@ -47,13 +47,14 @@ export default function RecentCalls() {
 }
 
 function CallActions({ call }: { call: StoredCall }) {
-  const untitled = !call.title.trim() && !call.summary.trim();
+  // The headless command saves without review, so only offer it when there's nothing to overwrite.
+  const blank = !call.title.trim() && !call.summary.trim();
   return (
     <ActionPanel>
       <Action title="Open Capture" icon={Icon.Text} onAction={() => launch("search-calls", { callId: call.call_id })} />
       <Action title="Copy Transcript" icon={Icon.QuoteBlock} onAction={() => copyTranscript(call.call_id)} />
       <Action title="Copy AI Context" icon={Icon.Clipboard} onAction={() => copyAiContext(call.call_id)} />
-      {untitled && aiAvailable() && (
+      {blank && aiAvailable() && (
         <Action
           title="Generate Title & Summary"
           icon={Icon.Stars}
