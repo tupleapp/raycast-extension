@@ -78,7 +78,7 @@ function presence(contact: Contact): { label: string; color: Color; rank: number
   if (contact.status === "busy") {
     return callAction === "join"
       ? { label: "In a call", color: Color.Orange, rank: 2 }
-      : { label: "Call full", color: Color.SecondaryText, rank: 3 };
+      : { label: "Busy", color: Color.SecondaryText, rank: 3 };
   }
   return { label: "Offline", color: Color.SecondaryText, rank: 4 };
 }

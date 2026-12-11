@@ -98,7 +98,7 @@ export default function CurrentCall() {
         </ActionPanel>
       }
     >
-      <Widget.EmptyState title={title} subtitle="Tuple didn’t report when this call started" />
+      <Widget.EmptyState title={title} subtitle="Calling…" />
     </Widget.Timer>
   );
 }

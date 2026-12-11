@@ -46,6 +46,7 @@ function CallRow({
   onChange: () => void;
 }) {
   const people = callLabel(call);
+  const roomName = call.room?.name.trim();
   const status = call.current
     ? { value: "You", color: Color.Green }
     : call.joinable
@@ -69,9 +70,9 @@ function CallRow({
           <ActionPanel>
             {call.room ? (
               <Action
-                title={`Join ${call.room.name}`}
+                title={roomName ? `Join ${roomName}` : "Join Call"}
                 icon={Icon.Phone}
-                onAction={() => joinRoomWithFeedback(call.room!.slug, call.room!.name).then(onChange)}
+                onAction={() => joinRoomWithFeedback(call.room!.slug, roomName || people).then(onChange)}
               />
             ) : (
               firstPerson && (
@@ -89,9 +90,10 @@ function CallRow({
   );
 }
 
-/** A room's name, which people recognize, or the first names of who's on a direct call. */
+/** A room's name, which people recognize, or the first names of who's on the call. */
 function callLabel(call: OngoingCall): string {
-  if (call.room) return call.room.name;
+  // Personal rooms have no name, so they fall through to who's in them.
+  if (call.room?.name.trim()) return call.room.name.trim();
   const names = call.participants.map((person) => person.full_name.split(" ")[0] || person.email);
   if (call.unknown_participants > 0) names.push(`+${call.unknown_participants}`);
   if (names.length === 0) return call.anonymous ? "Private call" : "Call";
