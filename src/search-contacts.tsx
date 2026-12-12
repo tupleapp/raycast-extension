@@ -36,7 +36,13 @@ export default function SearchContacts(props: LaunchProps<{ launchContext?: Laun
   const pendingCall = useRef(props.launchContext?.callEmail);
   useEffect(() => {
     // Cached contacts arrive first, so wait for the fresh list before deciding.
-    if (contactsQuery.isLoading || contactsQuery.error || !contactsQuery.data || !pendingCall.current) return;
+    if (contactsQuery.isLoading || !pendingCall.current) return;
+    if (contactsQuery.error) {
+      pendingCall.current = undefined;
+      showFailureToast(contactsQuery.error, { title: "Could Not Start Call" });
+      return;
+    }
+    if (!contactsQuery.data) return;
     const contact = contactsQuery.data.find((candidate) => candidate.email === pendingCall.current);
     pendingCall.current = undefined;
     if (contact && contactCallAction(contact) === "start") {
