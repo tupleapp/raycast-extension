@@ -22,11 +22,14 @@ export interface Machine {
   id: string;
   platform: string;
   device_name?: string;
+  /** Newer CLIs: true while the machine is on a call, including one that hasn't connected yet. */
+  in_call?: boolean;
+  /** Names the machine's call once it is known, so it can be absent while `in_call` is true. */
   call_id?: string;
 }
 
 export function machineCallAction(machine: Machine): "start" | "none" {
-  return machine.call_id ? "none" : "start";
+  return machine.in_call || machine.call_id ? "none" : "start";
 }
 
 /**
