@@ -63,6 +63,8 @@ function formatCaptureEvent(record: CaptureRecord, names: Map<number, string>): 
       return `${actor} started sharing their screen`;
     case "user_screen_sharing_stopped":
       return `${actor} stopped sharing their screen`;
+    case "user_presence_changed":
+      return formatPresence(record, actor);
     case "shared_content_changed":
       return formatSharedContent(record, actor);
     case "canvas_reset":
@@ -89,6 +91,18 @@ function captureActor(record: CaptureRecord, names: Map<number, string>): string
   if (embedded) return embedded;
   if (typeof record.data.user_id === "number") return names.get(record.data.user_id) || `user:${record.data.user_id}`;
   return "Someone";
+}
+
+const presencePhrases: Record<string, string> = {
+  present: "present",
+  listening: "listening",
+  focused: "focused",
+  afk: "AFK",
+};
+
+function formatPresence(record: CaptureRecord, actor: string): string {
+  const presence = typeof record.data.presence === "string" ? presencePhrases[record.data.presence] : undefined;
+  return presence ? `${actor} is ${presence}` : `${actor} changed their presence`;
 }
 
 function formatSharedContent(record: CaptureRecord, actor: string): string {
