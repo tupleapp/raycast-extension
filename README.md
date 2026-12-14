@@ -22,7 +22,8 @@ extension wraps the local `tuple` command-line tool.
   someone's already on while it has room, and neither for someone offline or on a full call.
   Raycast reports success only after the call connects. Joining asks before leaving a different call.
   Idle contacts remain online and callable, with an Idle label beside their name.
-  Idle machines can be called directly; a machine already in a call stays visible without an invalid call action.
+  Idle machines can be called directly; a machine already in a call, including one still ringing or connecting,
+  stays visible without an invalid call action.
 - **Active Call** — A menu-bar command showing your current call. Mute/unmute, start or stop
   Capture, stop your webcam, add a person, copy an AI context prompt, or leave the call — without leaving the menu bar.
 - **Send Reaction** — Search the sound and webcam reactions offered by your installed Tuple CLI,

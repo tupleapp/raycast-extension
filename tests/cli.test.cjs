@@ -444,6 +444,9 @@ test("guarded contacts use core joinability without capacity arithmetic", () => 
 test("connected machines are callable only while idle", () => {
   assert.equal(machineCallAction({ id: "machine-id", platform: "linux" }), "start");
   assert.equal(machineCallAction({ id: "machine-id", platform: "mac", call_id: "call-id" }), "none");
+  assert.equal(machineCallAction({ id: "machine-id", platform: "linux", in_call: false }), "start");
+  // A ringing machine, or one alone in a room, is in a call before it has a call_id.
+  assert.equal(machineCallAction({ id: "machine-id", platform: "linux", in_call: true }), "none");
 });
 
 test("old call JSON and malformed Capture records fail the cutover", async () => {

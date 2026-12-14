@@ -1,5 +1,9 @@
 # Tuple Changelog
 
+## [Ringing Machines] - {PR_MERGE_DATE}
+
+- Show a connected machine as In a Call while its call is ringing or connecting, instead of offering a call Tuple would refuse.
+
 ## [Widgets] - 2026-12-13
 
 - Add four Root Search widgets: Current Call, Recent Calls, Pair Now, and Who’s Pairing.
