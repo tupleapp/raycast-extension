@@ -53,8 +53,9 @@ in-flight requests (both normal simulated latency and explicitly paused sends).
 1. Leave an empty or whitespace-only field. Expect no inline error. Submit it:
    expect a failure toast, focus in the field, and zero CLI calls.
 2. Enter a short message: expect no length counter. At 900 `🙂` emoji, expect
-   “Almost at the limit.” At 1,001 emoji, expect “Please shorten your feedback”
-   and zero submissions. The underlying UTF-8 limit stays internal.
+   “Almost at the limit.” At 1,001 emoji, expect no inline error. Submit and
+   expect a “Please shorten your feedback” toast, retained text, and zero CLI
+   calls. The underlying UTF-8 limit stays internal.
 3. Choose **Signed out**, enter sample feedback, and submit. Expect sign-in
    guidance, retained text, one support check, and one failed fake submission.
 4. Choose **Success** and check **Pause feedback response**. Submit, submit
@@ -77,7 +78,7 @@ handling against controlled CLI outcomes. Unit tests additionally verify that
 the generated module parses, loads only React externally, and excludes the
 production transport.
 
-The adapters approximate Raycast controls, toasts, focus refs, form-error gating,
+The adapters approximate Raycast controls, toasts, focus refs,
 and a submit keyboard shortcut. They do **not** prove native typography, geometry,
 keyboard behavior, window lifecycle, CLI authorization, live delivery, or
 analytics receipt. Browser screenshots and recordings must be labeled as

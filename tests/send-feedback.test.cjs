@@ -59,7 +59,7 @@ test("opening and editing the form never sends feedback, and privacy information
   assert.deepEqual(h.calls, []);
 });
 
-test("length feedback stays quiet until near the limit and uses plain-language errors", () => {
+test("typing only shows a near-limit hint, never an error", () => {
   const h = harness();
   const descriptions = () => h.render().props.children.filter((child) => child?.type === Form.Description).map((child) => child.props.text).join(" ");
   h.field().props.onChange("x".repeat(3599));
@@ -67,7 +67,8 @@ test("length feedback stays quiet until near the limit and uses plain-language e
   h.field().props.onChange("🙂".repeat(900));
   assert.match(descriptions(), /Almost at the limit/);
   h.field().props.onChange("🙂".repeat(1001));
-  assert.match(h.field().props.error, /Please shorten your feedback/);
+  assert.equal(h.field().props.error, undefined);
+  assert.equal(h.toasts.length, 0);
   assert.doesNotMatch(descriptions(), /Almost at the limit|bytes|4,000/);
   h.field().props.onChange("A shorter idea");
   assert.equal(h.field().props.error, undefined);
@@ -75,35 +76,30 @@ test("length feedback stays quiet until near the limit and uses plain-language e
   assert.deepEqual(h.calls, []);
 });
 
-test("blank feedback shows a failure toast only on submit and can be corrected", async () => {
-  for (const blank of ["", " \t\n"]) {
+for (const [scenario, message, title] of [
+  ["empty", "", "Enter some feedback before sending."],
+  ["whitespace", " \t\n", "Enter some feedback before sending."],
+  ["oversized", "🙂".repeat(1001), "Please shorten your feedback."],
+  ["null character", "a\0b", "Remove null characters before sending."],
+]) {
+  test(`${scenario} feedback shows only a failure toast on submit and can be corrected`, async () => {
     const h = harness();
-    h.field().props.onChange(blank);
-    h.field().props.onBlur?.({ target: { value: blank } });
-    assert.equal(h.field().props.error, undefined);
+    h.field().props.onChange(message);
+    h.field().props.onBlur?.({ target: { value: message } });
+    assert.equal("error" in h.field().props, false);
     assert.equal(h.toasts.length, 0);
     assert.equal(await h.submit(), false);
-    assert.equal(h.field().props.error, undefined);
-    assert.equal(h.field().props.value, blank);
+    assert.equal("error" in h.field().props, false);
+    assert.equal(h.field().props.value, message);
     assert.equal(h.focused(), 1);
-    assert.deepEqual(h.toasts, [{ style: "failure", title: "Enter some feedback before sending." }]);
+    assert.deepEqual(h.toasts, [{ style: "failure", title }]);
     assert.deepEqual(h.calls, []);
     h.field().props.onChange("An idea");
     await h.submit();
     assert.deepEqual(h.calls, ["An idea"]);
     assert.equal(h.field().props.value, "");
-  }
-});
-
-test("oversized submissions keep their inline error and make no request", async () => {
-  const h = harness();
-  h.field().props.onChange("🙂".repeat(1001));
-  assert.equal(await h.submit(), false);
-  assert.match(h.field().props.error, /Please shorten your feedback/);
-  assert.equal(h.focused(), 1);
-  assert.equal(h.toasts.length, 0);
-  assert.deepEqual(h.calls, []);
-});
+  });
+}
 
 test("an explicit submission is single-flight, stays open, and clears only after success", async () => {
   let complete;

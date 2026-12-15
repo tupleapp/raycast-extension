@@ -38,3 +38,8 @@ Show UI changes with screenshots and short captions. Keep form copy minimal:
 one clear action, concise supporting text, and only necessary disclosures.
 Label browser-harness captures accurately; native Raycast behavior needs native
 validation.
+
+Across all commands, show form validation and submission errors in native
+Raycast failure toasts (`Toast.Style.Failure`). Never set a form field’s
+`error` prop: it puts truncated red text beside the field. Validate on submit,
+keep the draft, and focus the field that needs correction.

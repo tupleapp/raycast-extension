@@ -14,9 +14,7 @@ export default function SendFeedback() {
     const validationError = feedbackValidationError(values.message);
     if (validationError) {
       field.current?.focus();
-      if (!values.message.trim()) {
-        await showToast({ style: Toast.Style.Failure, title: validationError });
-      }
+      await showToast({ style: Toast.Style.Failure, title: validationError });
       return false;
     }
 
@@ -59,7 +57,6 @@ export default function SendFeedback() {
         value={message}
         autoFocus
         ref={field}
-        error={message.trim() ? feedbackValidationError(message) : undefined}
         onChange={setMessage}
       />
       {lengthWarning && <Form.Description text={lengthWarning} />}
