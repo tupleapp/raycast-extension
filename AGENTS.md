@@ -25,3 +25,18 @@ stay in our repository.
    Linear issue records the publication link and completed status. If review or
    publication is pending, leave the issue open with the upstream link and
    remaining step.
+
+# UI development
+
+Verify UI changes in native Raycast on a Mac runner with `npm run dev`.
+Include screenshots with short captions. For feedback tests, point Tuple CLI
+Path at a temporary wrapper that sets `TUPLE_HOST` to a local mock Unix socket
+before running the real CLI. Use synthetic text and never send to live support.
+
+Keep form copy minimal: one clear action, concise supporting text, and only
+necessary disclosures.
+
+Across all commands, show form validation and submission errors in native
+Raycast failure toasts (`Toast.Style.Failure`). Never set a form field’s
+`error` prop: it puts truncated red text beside the field. Validate on submit,
+keep the draft, and focus the field that needs correction.
