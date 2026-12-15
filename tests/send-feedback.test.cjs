@@ -75,14 +75,32 @@ test("length feedback stays quiet until near the limit and uses plain-language e
   assert.deepEqual(h.calls, []);
 });
 
-test("invalid submissions focus the feedback field and make no request", async () => {
+test("blank feedback shows a failure toast only on submit and can be corrected", async () => {
+  for (const blank of ["", " \t\n"]) {
+    const h = harness();
+    h.field().props.onChange(blank);
+    h.field().props.onBlur?.({ target: { value: blank } });
+    assert.equal(h.field().props.error, undefined);
+    assert.equal(h.toasts.length, 0);
+    assert.equal(await h.submit(), false);
+    assert.equal(h.field().props.error, undefined);
+    assert.equal(h.field().props.value, blank);
+    assert.equal(h.focused(), 1);
+    assert.deepEqual(h.toasts, [{ style: "failure", title: "Enter some feedback before sending." }]);
+    assert.deepEqual(h.calls, []);
+    h.field().props.onChange("An idea");
+    await h.submit();
+    assert.deepEqual(h.calls, ["An idea"]);
+    assert.equal(h.field().props.value, "");
+  }
+});
+
+test("oversized submissions keep their inline error and make no request", async () => {
   const h = harness();
-  assert.equal(await h.submit(), false);
-  assert.match(h.field().props.error, /Enter/);
   h.field().props.onChange("🙂".repeat(1001));
   assert.equal(await h.submit(), false);
   assert.match(h.field().props.error, /Please shorten your feedback/);
-  assert.equal(h.focused(), 2);
+  assert.equal(h.focused(), 1);
   assert.equal(h.toasts.length, 0);
   assert.deepEqual(h.calls, []);
 });

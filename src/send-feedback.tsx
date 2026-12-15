@@ -4,7 +4,6 @@ import { feedbackLengthWarning, feedbackValidationError, sendFeedback, feedbackE
 
 export default function SendFeedback() {
   const [message, setMessage] = useState("");
-  const [error, setError] = useState<string>();
   const [sending, setSending] = useState(false);
   const inFlight = useRef(false);
   const field = useRef<Form.TextArea>(null);
@@ -13,9 +12,11 @@ export default function SendFeedback() {
   async function submit(values: { message: string }) {
     if (inFlight.current) return false;
     const validationError = feedbackValidationError(values.message);
-    setError(validationError);
     if (validationError) {
       field.current?.focus();
+      if (!values.message.trim()) {
+        await showToast({ style: Toast.Style.Failure, title: validationError });
+      }
       return false;
     }
 
@@ -58,12 +59,8 @@ export default function SendFeedback() {
         value={message}
         autoFocus
         ref={field}
-        error={error}
-        onChange={(value) => {
-          setMessage(value);
-          setError(value.trim() ? feedbackValidationError(value) : undefined);
-        }}
-        onBlur={(event) => setError(feedbackValidationError(event.target.value ?? ""))}
+        error={message.trim() ? feedbackValidationError(message) : undefined}
+        onChange={setMessage}
       />
       {lengthWarning && <Form.Description text={lengthWarning} />}
       <Form.Description text="Includes your Tuple account and app details." />

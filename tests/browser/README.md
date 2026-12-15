@@ -50,7 +50,8 @@ In the interactive preview, use **Close and reopen command** between scenarios
 to reset the call counts. Reset and response controls are disabled for all
 in-flight requests (both normal simulated latency and explicitly paused sends).
 
-1. Submit an empty form. Expect an inline validation error and zero CLI calls.
+1. Leave an empty or whitespace-only field. Expect no inline error. Submit it:
+   expect a failure toast, focus in the field, and zero CLI calls.
 2. Enter a short message: expect no length counter. At 900 `🙂` emoji, expect
    “Almost at the limit.” At 1,001 emoji, expect “Please shorten your feedback”
    and zero submissions. The underlying UTF-8 limit stays internal.
