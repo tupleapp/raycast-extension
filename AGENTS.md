@@ -28,16 +28,13 @@ stay in our repository.
 
 # UI development
 
-For UI work, use the versioned browser harness and screenshot workflow in
-[`tests/browser/README.md`](tests/browser/README.md). Regenerate it from the
-current checkout in fresh or restored environments; Canvas and `/tmp` copies
-are previews, not the source of truth. Extend the harness for other commands
-when needed, keeping production transports replaced with fakes.
+Verify UI changes in native Raycast on a Mac runner with `npm run dev`.
+Include screenshots with short captions. For feedback tests, point Tuple CLI
+Path at a temporary wrapper that sets `TUPLE_HOST` to a local mock Unix socket
+before running the real CLI. Use synthetic text and never send to live support.
 
-Show UI changes with screenshots and short captions. Keep form copy minimal:
-one clear action, concise supporting text, and only necessary disclosures.
-Label browser-harness captures accurately; native Raycast behavior needs native
-validation.
+Keep form copy minimal: one clear action, concise supporting text, and only
+necessary disclosures.
 
 Across all commands, show form validation and submission errors in native
 Raycast failure toasts (`Toast.Style.Failure`). Never set a form field’s

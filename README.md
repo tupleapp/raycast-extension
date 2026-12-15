@@ -38,9 +38,9 @@ extension wraps the local `tuple` command-line tool.
   The form checks CLI support without sending feedback. Messages are limited to **4,000 UTF-8 bytes**
   after trimming surrounding whitespace, not 4,000 characters. Submission includes your account
   identity and normal app/device analytics context; do not include passwords or sensitive call content.
-  Nothing is sent to Raycast AI. “Feedback Submitted” means Tuple accepted it for asynchronous
-  analytics delivery, not that the team has received or read it. Failures keep your draft in the open
-  form and are never automatically retried. Drafts are not saved when you leave the command.
+  Nothing is sent to Raycast AI. Tuple may forward feedback to support. “Feedback Submitted” means
+  Tuple accepted the message, not that the team has received or read it. Failures keep your draft
+  in the open form without automatically retrying. Drafts are not saved when you leave the command.
 - **Toggle Mute** — Mute or unmute your microphone in the active call. Bind it to a global
   hotkey for hands-free control.
 - **Stop Webcam** — Ask Tuple to stop sharing your webcam in the active call, also available from
