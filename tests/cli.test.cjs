@@ -298,6 +298,25 @@ test("compact Capture retains chat, annotations, and known speaker names", async
   assert.ok(text.includes("user:8 annotated: 2% threshold"));
 });
 
+test("Capture presence changes read as sentences", async () => {
+  const riley = { id: 7, full_name: "Riley Chen" };
+  const rows = [
+    { type: "user_joined", data: { user: riley } },
+    ...["focused", "afk", "present", "napping"].map((presence) => ({
+      type: "user_presence_changed",
+      category: "events",
+      data: { message: "", user: riley, session_id: null, presence },
+    })),
+  ].map((record, index) => ({ id: index + 1, time: "2026-11-09T12:00:00Z", ...record }));
+  fake(`process.stdout.write(${JSON.stringify(rows.map(JSON.stringify).join("\n"))});`);
+  const text = await tuple.getLocalClockCapture("call-id");
+  assert.deepEqual(
+    text.split("\n").map((line) => line.replace(/^\[[^\]]*\] /, "")),
+    ["Riley Chen joined", "Riley Chen is focused", "Riley Chen is AFK", "Riley Chen is present", "Riley Chen changed their presence"],
+  );
+  assert.equal(await tuple.getTranscript("call-id"), "");
+});
+
 test("Copy Transcript keeps only speech, with one space after each speaker", async () => {
   const rows = [
     { type: "user_joined", data: { user: { id: 7, full_name: "Riley Chen" } } },
